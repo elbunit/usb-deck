@@ -200,6 +200,34 @@ struct TemplateItem: Decodable, Identifiable, Hashable {
     var id: String { path }
 }
 
+// MARK: - Product library ("Produktet")
+
+struct ProductItem: Decodable, Identifiable, Hashable {
+    let id: String
+    let path: String
+    let name: String
+    let ext: String
+    let folder: String
+    var thumb: String?
+}
+
+struct ProductCategory: Decodable, Hashable { let name: String; let count: Int }
+
+struct ProductsMessage: Decodable {
+    let query: String
+    let category: String
+    let categories: [ProductCategory]
+    let folders: [String]
+    let items: [ProductItem]
+    let total: Int
+    let offset: Int
+    let indexing: Bool
+    let count: Int
+}
+
+struct ProductThumb: Decodable { let id: String; let thumb: String }
+struct ProductThumbsMessage: Decodable { let items: [ProductThumb] }
+
 struct CampaignTemplatesMessage: Decodable { let campaign: String; let folder: String; let items: [TemplateItem] }
 
 struct BrandsMessage: Decodable { let brands: [Brand] }

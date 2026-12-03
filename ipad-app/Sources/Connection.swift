@@ -34,6 +34,14 @@ final class Connection: ObservableObject {
     @Published var sites: [SiteItem] = []
     @Published var downloads: [DownloadItem] = []
     @Published var campaigns: [CampaignItem] = []
+    @Published var products: [ProductItem] = []
+    @Published var productCategories: [ProductCategory] = []
+    @Published var productFolders: [String] = []
+    @Published var productTotal = 0
+    @Published var productCount = 0
+    @Published var productIndexing = false
+    var productQuery = ""
+    var productCategory = ""
     @Published var campaignTemplates: CampaignTemplatesMessage?
     @Published var downloadFolders: [String] = []
     @Published var explorerFolders: [ExplorerFolder]? = nil
@@ -295,6 +303,26 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "products":
+            guard let msg = try? decoder.decode(ProductsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                // ignore answers to an older search (typing fast)
+                guard msg.query == self.productQuery, msg.category == self.productCategory else { return }
+                if msg.offset == 0 { self.products = msg.items } else { self.products += msg.items }
+                self.productCategories = msg.categories
+                self.productFolders = msg.folders
+                self.productTotal = msg.total
+                self.productCount = msg.count
+                self.productIndexing = msg.indexing
+            }
+        case "product_thumbs":
+            guard let msg = try? decoder.decode(ProductThumbsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                let map = Dictionary(msg.items.map { ($0.id, $0.thumb) }, uniquingKeysWith: { a, _ in a })
+                for i in self.products.indices { if let t = map[self.products[i].id] { self.products[i].thumb = t } }
+            }
+        case "products_ready":
+            DispatchQueue.main.async { self.searchProducts(self.productQuery, category: self.productCategory) }
         case "campaigns":
             guard let msg = try? decoder.decode(CampaignsMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.campaigns = msg.items }
@@ -464,6 +492,13 @@ final class Connection: ObservableObject {
     func requestSites() { send(["type": "sites_request"]) }
     func requestDownloads() { send(["type": "downloads_request"]) }
     func requestCampaigns() { send(["type": "campaigns_request"]) }
+    func searchProducts(_ query: String, category: String, offset: Int = 0) {
+        productQuery = query
+        productCategory = category
+        send(["type": "products_search", "query": query, "category": category, "offset": offset])
+    }
+    func reindexProducts() { send(["type": "products_reindex"]) }
+    func importProduct(_ path: String, timeline: Bool) { send(["type": "product_import", "path": path, "timeline": timeline]) }
     func requestTemplates(_ campaign: String) { send(["type": "campaign_templates", "name": campaign]) }
     func newCampaign(_ name: String) { send(["type": "campaign_new", "name": name]) }
     func openCampaignFolder(_ name: String) { send(["type": "campaign_open", "name": name]) }
