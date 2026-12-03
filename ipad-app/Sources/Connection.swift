@@ -32,6 +32,10 @@ final class Connection: ObservableObject {
     @Published var launchersScanning = false
     @Published var paths: [PathItem] = []
     @Published var sites: [SiteItem] = []
+    @Published var downloads: [DownloadItem] = []
+    @Published var campaigns: [CampaignItem] = []
+    @Published var campaignTemplates: CampaignTemplatesMessage?
+    @Published var downloadFolders: [String] = []
     @Published var explorerFolders: [ExplorerFolder]? = nil
 
     weak var transfers: TransferManager?
@@ -291,6 +295,18 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "campaigns":
+            guard let msg = try? decoder.decode(CampaignsMessage.self, from: body) else { return }
+            DispatchQueue.main.async { self.campaigns = msg.items }
+        case "campaign_templates":
+            guard let msg = try? decoder.decode(CampaignTemplatesMessage.self, from: body) else { return }
+            DispatchQueue.main.async { self.campaignTemplates = msg }
+        case "downloads":
+            guard let msg = try? decoder.decode(DownloadsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.downloads = msg.items
+                self.downloadFolders = msg.folders ?? []
+            }
         case "sites":
             guard let msg = try? decoder.decode(SitesMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.sites = msg.items }
@@ -446,6 +462,20 @@ final class Connection: ObservableObject {
 
     func requestPaths() { send(["type": "paths_request"]) }
     func requestSites() { send(["type": "sites_request"]) }
+    func requestDownloads() { send(["type": "downloads_request"]) }
+    func requestCampaigns() { send(["type": "campaigns_request"]) }
+    func requestTemplates(_ campaign: String) { send(["type": "campaign_templates", "name": campaign]) }
+    func newCampaign(_ name: String) { send(["type": "campaign_new", "name": name]) }
+    func openCampaignFolder(_ name: String) { send(["type": "campaign_open", "name": name]) }
+    func useTemplate(_ path: String, campaign: String, timeline: Bool) {
+        send(["type": "template_use", "path": path, "name": campaign, "timeline": timeline])
+    }
+    func importDownload(_ path: String, timeline: Bool) { send(["type": "download_import", "path": path, "timeline": timeline]) }
+    func revealDownload(_ path: String) { send(["type": "download_reveal", "path": path]) }
+    func openDownload(_ path: String) { send(["type": "download_open", "path": path]) }
+    func fontAction(_ ps: String, name: String, action: String) {
+        send(["type": "font", "ps": ps, "name": name, "action": action])
+    }
     func openSite(_ id: String) { send(["type": "site_open", "id": id]) }
     func insertPath(_ id: String, enter: Bool) { send(["type": "path_insert", "id": id, "enter": enter]) }
     func revealPath(_ id: String) { send(["type": "path_reveal", "id": id]) }

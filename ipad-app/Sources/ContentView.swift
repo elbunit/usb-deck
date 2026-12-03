@@ -2,11 +2,13 @@ import SwiftUI
 import UIKit
 
 enum Tool: String, CaseIterable {
-    case premiere, scopes, mixer, music, screen, ai, beats, transfer, revisions, brands, projects, expressions, time, docs
+    case premiere, campaigns, downloads, scopes, mixer, music, screen, ai, beats, transfer, revisions, brands, projects, expressions, time, docs
 
     var title: String {
         switch self {
         case .premiere: return "Premiere"
+        case .downloads: return "Shkarkimet"
+        case .campaigns: return "Kampanjat"
         case .scopes: return "Scopes"
         case .mixer: return "Mikseri"
         case .music: return "Muzika"
@@ -26,6 +28,8 @@ enum Tool: String, CaseIterable {
     var symbol: String {
         switch self {
         case .premiere: return "film.stack"
+        case .downloads: return "arrow.down.circle.fill"
+        case .campaigns: return "megaphone.fill"
         case .scopes: return "waveform.path.ecg.rectangle"
         case .mixer: return "slider.vertical.3"
         case .music: return "music.note"
@@ -72,6 +76,8 @@ struct ContentView: View {
                     Group {
                         switch tool {
                         case .premiere: PremiereView()
+                        case .downloads: DownloadsView()
+                        case .campaigns: CampaignsView()
                         case .scopes: ScopesView()
                         case .mixer: MixerView()
                         case .music: MusicView()

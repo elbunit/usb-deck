@@ -173,6 +173,19 @@ struct BrandsView: View {
                     .font(.system(size: 11))
                     .foregroundColor(Theme.textDim)
 
+                if !brand.fonts.isEmpty {
+                    Divider().background(Theme.stroke)
+                    Text("Fontet").font(.system(size: 15, weight: .bold))
+                    VStack(spacing: 8) {
+                        ForEach(Array(brand.fonts.enumerated()), id: \.element.ps) { fi, f in
+                            fontRow(f, brandIndex: i, fontIndex: fi)
+                        }
+                    }
+                    Text("Prek një font: nëse After Effects është përpara, vendoset te teksti i zgjedhur; përndryshe kopjohet emri. Fontet i shton te editori në PC › 🎨 Brendet.")
+                        .font(.system(size: 11))
+                        .foregroundColor(Theme.textDim)
+                }
+
                 Divider().background(Theme.stroke)
 
                 logosSection(brand)
@@ -277,6 +290,59 @@ struct BrandsView: View {
                     }
                 }
             }
+        }
+    }
+
+    @State private var pressedFont: String?
+
+    private func fontRow(_ f: BrandFont, brandIndex i: Int, fontIndex fi: Int) -> some View {
+        Button {
+            pressedFont = f.ps
+            conn.fontAction(f.ps, name: f.name, action: "smart")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { if pressedFont == f.ps { pressedFont = nil } }
+        } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let b64 = f.preview, let data = Data(base64Encoded: b64), let img = UIImage(data: data) {
+                        Image(uiImage: img)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxHeight: 30, alignment: .leading)
+                    } else {
+                        Text(f.name).font(.system(size: 18, weight: .semibold))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(f.ps)
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundColor(Theme.textDim)
+                    .lineLimit(1)
+                Image(systemName: "textformat")
+                    .foregroundColor(Theme.accent)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 11)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.raised))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(pressedFont == f.ps ? Theme.accent : Theme.stroke, lineWidth: pressedFont == f.ps ? 2 : 1))
+            .scaleEffect(pressedFont == f.ps ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: pressedFont)
+            .foregroundColor(.white)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button { conn.fontAction(f.ps, name: f.name, action: "ae") } label: {
+                Label("Vendose në After Effects", systemImage: "textformat")
+            }
+            Button { conn.fontAction(f.ps, name: f.name, action: "copy") } label: {
+                Label("Kopjo emrin në PC", systemImage: "doc.on.doc")
+            }
+            Button {
+                var list = conn.brands
+                if list.indices.contains(i), list[i].fonts.indices.contains(fi) {
+                    list[i].fonts.remove(at: fi)
+                    conn.saveBrands(list)
+                }
+            } label: { Label("Hiqe nga brendi", systemImage: "trash") }
         }
     }
 

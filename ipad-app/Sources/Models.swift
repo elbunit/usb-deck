@@ -133,12 +133,74 @@ struct BrandColor: Codable, Hashable {
     var name: String
 }
 
+struct BrandFont: Codable, Hashable {
+    var ps: String          // PostScript name (what After Effects needs)
+    var name: String
+    var preview: String?    // PNG (base64) of the name written in that font, made on the PC
+}
+
 struct Brand: Codable, Identifiable, Hashable {
     var id: String
     var name: String
     var note: String
     var colors: [BrandColor]
+    var fonts: [BrandFont] = []
+
+    init(id: String, name: String, note: String, colors: [BrandColor], fonts: [BrandFont] = []) {
+        self.id = id
+        self.name = name
+        self.note = note
+        self.colors = colors
+        self.fonts = fonts
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        note = (try? c.decode(String.self, forKey: .note)) ?? ""
+        colors = (try? c.decode([BrandColor].self, forKey: .colors)) ?? []
+        fonts = (try? c.decode([BrandFont].self, forKey: .fonts)) ?? []
+    }
 }
+
+// MARK: - Recent downloads ("Shkarkimet")
+
+struct DownloadItem: Decodable, Identifiable, Hashable {
+    let id: String
+    let path: String
+    let name: String
+    let kind: String          // image | video | audio | graphic
+    let size: String
+    let time: Double
+    let thumb: String?
+}
+
+struct DownloadsMessage: Decodable { let items: [DownloadItem]; let folders: [String]? }
+
+// MARK: - Campaign templates ("Kampanjat")
+
+struct CampaignItem: Decodable, Identifiable, Hashable {
+    let name: String
+    let count: Int
+    let updated: Double
+    var id: String { name }
+}
+
+struct CampaignsMessage: Decodable { let items: [CampaignItem]; let root: String? }
+
+struct TemplateItem: Decodable, Identifiable, Hashable {
+    let name: String
+    let file: String
+    let path: String
+    let kind: String      // ae | mogrt | premiere | video | image | audio | graphic
+    let group: String
+    let size: String
+    let thumb: String?
+    var id: String { path }
+}
+
+struct CampaignTemplatesMessage: Decodable { let campaign: String; let folder: String; let items: [TemplateItem] }
 
 struct BrandsMessage: Decodable { let brands: [Brand] }
 
