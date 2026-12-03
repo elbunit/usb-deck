@@ -7,6 +7,7 @@ struct ProfilesDrawer: View {
     let onSelect: (String) -> Void
     let activeHighlighted: Bool
     @State private var open = false
+    @AppStorage("usbdeck.restMinutes") private var restMinutes = 5
 
     init(activeHighlighted: Bool, onSelect: @escaping (String) -> Void) {
         self.activeHighlighted = activeHighlighted
@@ -14,7 +15,7 @@ struct ProfilesDrawer: View {
     }
 
     var body: some View {
-        EdgeDrawer(side: .top, size: 150, open: $open) { isOpen in
+        EdgeDrawer(side: .top, size: 170, open: $open) { isOpen in
             handle(isOpen)
         } content: {
             panel
@@ -63,6 +64,15 @@ struct ProfilesDrawer: View {
                 .toggleStyle(SwitchToggleStyle(tint: Theme.accent))
                 Text("ndërrohet vetë sipas programit që ke përpara")
                     .font(.system(size: 10)).foregroundColor(Theme.textDim)
+                Picker(selection: $restMinutes) {
+                    Text("Ekrani i pushimit: fikur").tag(0)
+                    Text("Ekrani i pushimit: 2 min").tag(2)
+                    Text("Ekrani i pushimit: 5 min").tag(5)
+                    Text("Ekrani i pushimit: 10 min").tag(10)
+                    Text("Ekrani i pushimit: 20 min").tag(20)
+                } label: { Text("Ekrani i pushimit") }
+                .pickerStyle(.menu)
+                .font(.system(size: 12))
             }
             .frame(width: 190)
             .padding(.trailing, 18)

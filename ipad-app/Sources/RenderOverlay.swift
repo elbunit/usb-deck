@@ -11,6 +11,7 @@ struct RenderDoneOverlay: View {
     let event: RenderEvent
     let onReveal: () -> Void
     let onClose: () -> Void
+    var onYouTube: (() -> Void)? = nil
 
     @State private var flash = 1.0
     @State private var badgeIn = false
@@ -27,10 +28,12 @@ struct RenderDoneOverlay: View {
 
     private let title = Array("RENDER-I PËRFUNDOI")
 
-    init(event: RenderEvent, onReveal: @escaping () -> Void, onClose: @escaping () -> Void) {
+    init(event: RenderEvent, onReveal: @escaping () -> Void, onClose: @escaping () -> Void,
+         onYouTube: (() -> Void)? = nil) {
         self.event = event
         self.onReveal = onReveal
         self.onClose = onClose
+        self.onYouTube = onYouTube
     }
 
     var body: some View {
@@ -59,6 +62,15 @@ struct RenderDoneOverlay: View {
                 .offset(y: detailsIn ? 0 : 24)
 
                 HStack(spacing: 14) {
+                    if let yt = onYouTube {
+                        Button(action: yt) {
+                            Label("Ngarko në YouTube", systemImage: "play.rectangle.fill")
+                                .font(.system(size: 18, weight: .bold))
+                                .padding(.horizontal, 24).padding(.vertical, 14)
+                                .background(Capsule().fill(Color(red: 0.9, green: 0.1, blue: 0.1)))
+                                .foregroundColor(.white)
+                        }
+                    }
                     if !event.path.isEmpty {
                         Button(action: onReveal) {
                             Label("Hap dosjen në PC", systemImage: "folder.fill")

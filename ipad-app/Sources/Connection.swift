@@ -35,6 +35,12 @@ final class Connection: ObservableObject {
     @Published var downloads: [DownloadItem] = []
     @Published var campaigns: [CampaignItem] = []
     @Published var products: [ProductItem] = []
+    @Published var acks: [String: ButtonAck] = [:]
+    @Published var ytJob: YTEvent?
+    @Published var ytLoggedIn = false
+    @Published var ytVisibility = "unlisted"
+    @Published var contacts: [Contact] = []
+    @Published var lastActivity = Date()
     @Published var productCategories: [ProductCategory] = []
     @Published var productFolders: [String] = []
     @Published var productTotal = 0
@@ -303,6 +309,20 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "youtube":
+            guard let ev = try? decoder.decode(YTEvent.self, from: body) else { return }
+            DispatchQueue.main.async { self.ytJob = ev }
+        case "yt_info":
+            guard let info = try? decoder.decode(YTInfo.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.ytLoggedIn = info.logged_in
+                self.ytVisibility = info.visibility
+                self.contacts = info.contacts
+            }
+        case "ack":
+            guard var ack = try? decoder.decode(ButtonAck.self, from: body) else { return }
+            ack.at = Date()
+            DispatchQueue.main.async { self.acks[ack.button] = ack }
         case "products":
             guard let msg = try? decoder.decode(ProductsMessage.self, from: body) else { return }
             DispatchQueue.main.async {
@@ -492,6 +512,14 @@ final class Connection: ObservableObject {
     func requestSites() { send(["type": "sites_request"]) }
     func requestDownloads() { send(["type": "downloads_request"]) }
     func requestCampaigns() { send(["type": "campaigns_request"]) }
+    func ytLogin() { send(["type": "yt_login"]) }
+    func ytStatus() { send(["type": "yt_status"]) }
+    func ytUpload(_ path: String, title: String, visibility: String) {
+        send(["type": "yt_upload", "path": path, "title": title, "visibility": visibility])
+    }
+    func teamsSend(_ emails: [String], link: String, title: String, message: String) {
+        send(["type": "teams_send", "emails": emails, "link": link, "title": title, "message": message])
+    }
     func searchProducts(_ query: String, category: String, offset: Int = 0) {
         productQuery = query
         productCategory = category

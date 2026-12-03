@@ -9,6 +9,7 @@ struct DownloadsView: View {
     @State private var filter = "all"
     @State private var flashed: String?
     @State private var now = Date()
+    @State private var ytDraft: UploadDraft?
     private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
 
     private let filters: [(String, String, String)] = [
@@ -81,6 +82,7 @@ struct DownloadsView: View {
         .padding(16)
         .foregroundColor(.white)
         .onAppear { conn.requestDownloads() }
+        .sheet(item: $ytDraft) { d in YouTubeUploadSheet(draft: d) { ytDraft = nil }.environmentObject(conn) }
         .onReceive(tick) { now = $0 }
     }
 
@@ -146,6 +148,11 @@ struct DownloadsView: View {
             }
             Button { conn.importDownload(item.path, timeline: false) } label: {
                 Label("Vetëm importo në projekt", systemImage: "tray.and.arrow.down")
+            }
+            if item.kind == "video" {
+                Button { ytDraft = UploadDraft(path: item.path, name: item.name) } label: {
+                    Label("Ngarko në YouTube", systemImage: "play.rectangle.fill")
+                }
             }
             Button { conn.revealDownload(item.path) } label: { Label("Shfaqe në folder", systemImage: "folder") }
             Button { conn.openDownload(item.path) } label: { Label("Hape në PC", systemImage: "arrow.up.forward.app") }

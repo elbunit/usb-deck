@@ -5,16 +5,36 @@ import SwiftUI
 struct DeckButtonView: View {
     let button: DeckButton?
     let fallbackColor: Color
+    let ack: ButtonAck?
     let onDown: () -> Void
     let onUp: () -> Void
 
     @State private var pressed = false
+    @State private var flash: Color?
+    @State private var flashLabel = ""
+    @State private var shake: CGFloat = 0
 
-    init(button: DeckButton?, fallbackColor: Color, onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
+    init(button: DeckButton?, fallbackColor: Color, ack: ButtonAck? = nil,
+         onDown: @escaping () -> Void, onUp: @escaping () -> Void) {
         self.button = button
         self.fallbackColor = fallbackColor
+        self.ack = ack
         self.onDown = onDown
         self.onUp = onUp
+    }
+
+    /// Colour + short name of the program a press went to.
+    static func appStyle(_ exe: String) -> (Color, String) {
+        let e = exe.lowercased()
+        if e.hasPrefix("adobe premiere") { return (Color(red: 0.6, green: 0.55, blue: 1.0), "Premiere") }
+        if e.hasPrefix("afterfx") { return (Color(red: 0.82, green: 0.57, blue: 1.0), "After Effects") }
+        if e.hasPrefix("photoshop") { return (Color(red: 0.19, green: 0.66, blue: 1.0), "Photoshop") }
+        if e.hasPrefix("resolve") { return (Color(red: 1.0, green: 0.55, blue: 0.1), "DaVinci") }
+        if e.hasPrefix("adobe media encoder") { return (Color(red: 0.2, green: 0.8, blue: 0.55), "Media Encoder") }
+        if e.hasPrefix("illustrator") { return (Color(red: 1.0, green: 0.6, blue: 0.0), "Illustrator") }
+        if e == "pc" || e.isEmpty { return (Color.white, "PC") }
+        let name = e.replacingOccurrences(of: ".exe", with: "")
+        return (Color.white, name.prefix(1).uppercased() + name.dropFirst())
     }
 
     var body: some View {
@@ -46,6 +66,23 @@ struct DeckButtonView: View {
                     .foregroundColor(.white)
                     .padding(side * 0.08)
 
+                    // confirmation: flash in the colour of the program the press went to,
+                    // or red when it didn't go anywhere
+                    if let flash = flash {
+                        RoundedRectangle(cornerRadius: side * 0.16, style: .continuous)
+                            .fill(flash.opacity(0.35))
+                        RoundedRectangle(cornerRadius: side * 0.16, style: .continuous)
+                            .strokeBorder(flash, lineWidth: 3)
+                        Text(flashLabel)
+                            .font(.system(size: max(9, side * 0.09), weight: .heavy))
+                            .lineLimit(1)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(flash))
+                            .foregroundColor(.black)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .padding(.bottom, side * 0.05)
+                    }
+
                     if let badge = badgeSymbol(button.mode) {
                         Image(systemName: badge)
                             .font(.system(size: max(9, side * 0.1), weight: .bold))
@@ -54,6 +91,7 @@ struct DeckButtonView: View {
                             .padding(side * 0.08)
                     }
                 }
+                .offset(x: shake)
                 .scaleEffect(pressed ? 0.94 : 1.0)
                 .shadow(color: base.opacity(pressed ? 0.6 : 0.0), radius: pressed ? 12 : 0)
                 .animation(.easeOut(duration: 0.08), value: pressed)
@@ -77,6 +115,22 @@ struct DeckButtonView: View {
                     if pressed {
                         pressed = false
                         onUp()
+                    }
+                }
+                .onChange(of: ack) { a in
+                    guard let a = a, Date().timeIntervalSince(a.at) < 2 else { return }
+                    if a.ok {
+                        let st = DeckButtonView.appStyle(a.app)
+                        flashLabel = "→ " + st.1
+                        withAnimation(.easeOut(duration: 0.08)) { flash = st.0 }
+                    } else {
+                        flashLabel = a.reason ?? "S'u dërgua"
+                        withAnimation(.easeOut(duration: 0.08)) { flash = Color(red: 1, green: 0.25, blue: 0.25) }
+                        withAnimation(.easeInOut(duration: 0.06).repeatCount(5, autoreverses: true)) { shake = 7 }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { shake = 0 }
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + (a.ok ? 0.6 : 1.4)) {
+                        withAnimation(.easeOut(duration: 0.35)) { flash = nil }
                     }
                 }
             } else {

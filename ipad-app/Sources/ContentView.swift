@@ -57,12 +57,33 @@ struct ContentView: View {
     @State private var jogModeByProfile: [String: String] = [:]
     @State private var dimmed = false
     @State private var savedBrightness: CGFloat = 0.8
+    @State private var resting = false
+    @State private var ytDraft: UploadDraft?
+    @State private var shareJob: YTEvent?
+    @State private var lastTouch = Date()
+    @AppStorage("usbdeck.restMinutes") private var restMinutes = 5
+    private let restTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
     @State private var tool: Tool?
     @State private var screenFull = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
             Theme.background.ignoresSafeArea()
+                .onReceive(restTimer) { _ in
+                    guard restMinutes > 0, !resting, conn.renderDone == nil, !screenFull else { return }
+                    if Date().timeIntervalSince(lastTouch) > Double(restMinutes) * 60 {
+                        withAnimation(.easeIn(duration: 0.6)) { resting = true }
+                    }
+                }
+                .onChange(of: conn.renderDone?.id) { _ in
+                    if conn.renderDone != nil { resting = false; lastTouch = Date() }
+                }
+                .onChange(of: conn.ytJob) { job in
+                    if let job = job, job.state == "done" { resting = false; shareJob = job }
+                }
+                .sheet(item: $ytDraft) { d in
+                    YouTubeUploadSheet(draft: d) { ytDraft = nil }.environmentObject(conn)
+                }
 
             if conn.config == nil {
                 WaitingView(connected: conn.connected)
@@ -149,13 +170,36 @@ struct ContentView: View {
             }
             .ignoresSafeArea(edges: .top)
 
+            // YouTube upload running: small card bottom-left
+            if let job = conn.ytJob, ["preparing", "opening", "uploading"].contains(job.state) {
+                YouTubeProgressCard(job: job)
+                    .padding(.leading, 210).padding(.bottom, 90)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .allowsHitTesting(false)
+                    .zIndex(7)
+            }
+            Color.clear.frame(width: 0, height: 0)
+                .sheet(item: $shareJob) { job in
+                    ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
+                }
+
+            if resting {
+                ScreenSaver(onWake: {
+                    withAnimation(.easeOut(duration: 0.25)) { resting = false }
+                    lastTouch = Date()
+                })
+                .transition(.opacity)
+                .zIndex(9)
+            }
+
             if let done = conn.renderDone, done.state == "failed" {
                 RenderFailedOverlay(event: done,
                                     onReveal: {
                                         if !done.path.isEmpty { conn.reveal(done.path) }
                                         withAnimation { conn.renderDone = nil }
                                     },
-                                    onClose: { withAnimation { conn.renderDone = nil } })
+                                    onClose: { withAnimation { conn.renderDone = nil } },
+                                  onYouTube: youTubeAction(for: done))
                     .transition(.opacity)
                     .zIndex(10)
             } else if let done = conn.renderDone {
@@ -168,6 +212,17 @@ struct ContentView: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+        }
+        // any touch anywhere resets the rest-screen timer (watched at window level, never steals touches)
+        .onAppear { TouchWatcher.install { lastTouch = Date() } }
+    }
+
+    /// "Upload to YouTube" button on the render screen - only for video files.
+    private func youTubeAction(for done: RenderEvent) -> (() -> Void)? {
+        guard isVideoPath(done.path) else { return nil }
+        return {
+            ytDraft = UploadDraft(path: done.path, name: done.name)
+            withAnimation { conn.renderDone = nil }
         }
     }
 
@@ -315,6 +370,7 @@ struct ContentView: View {
 // MARK: - Grid
 
 private struct ButtonGrid: View {
+    @EnvironmentObject var conn: Connection
     let page: Page
     let grid: GridSize
     let fallback: Color
@@ -335,6 +391,7 @@ private struct ButtonGrid: View {
                             let index = r * cols + c
                             let button: DeckButton? = index < page.buttons.count ? page.buttons[index] : nil
                             DeckButtonView(button: button, fallbackColor: fallback,
+                                           ack: button.flatMap { conn.acks[$0.id] },
                                            onDown: { if let b = button { onEvent(b, true) } },
                                            onUp: { if let b = button { onEvent(b, false) } })
                                 .frame(width: max(cellW, 10), height: max(cellH, 10))

@@ -200,6 +200,44 @@ struct TemplateItem: Decodable, Identifiable, Hashable {
     var id: String { path }
 }
 
+// MARK: - YouTube upload + Teams
+
+struct YTEvent: Decodable, Equatable {
+    let state: String          // preparing | opening | uploading | done | failed
+    let path: String
+    let name: String
+    let percent: Int?
+    let link: String?
+    let title: String?
+    let reason: String?
+}
+
+struct Contact: Decodable, Hashable, Identifiable {
+    let name: String
+    let email: String
+    let fav: Bool?
+    var id: String { email }
+}
+
+struct YTInfo: Decodable {
+    let logged_in: Bool
+    let busy: Bool
+    let visibility: String
+    let contacts: [Contact]
+}
+
+// MARK: - Button press confirmation
+
+struct ButtonAck: Decodable, Equatable {
+    let button: String
+    let ok: Bool
+    let app: String
+    let reason: String?
+    var at: Date = Date()
+
+    enum CodingKeys: String, CodingKey { case button, ok, app, reason }
+}
+
 // MARK: - Product library ("Produktet")
 
 struct ProductItem: Decodable, Identifiable, Hashable {
