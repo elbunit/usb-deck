@@ -116,6 +116,8 @@ struct ContentView: View {
                     conn.selectProfileManually(id)
                 }
                 .zIndex(5)
+                // floating 🌐 websites button, drag it anywhere
+                SitesBubble().zIndex(6)
             }
 
             if let toast = conn.toast {

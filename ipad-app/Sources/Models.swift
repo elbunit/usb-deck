@@ -239,6 +239,17 @@ struct PathItem: Decodable, Identifiable, Hashable {
 
 struct PathsMessage: Decodable { let items: [PathItem] }
 
+// MARK: - Websites ("Webfaqet")
+
+struct SiteItem: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let url: String
+    let icon: String?
+}
+
+struct SitesMessage: Decodable { let items: [SiteItem] }
+
 struct ExplorerFolder: Decodable, Identifiable, Hashable {
     let path: String
     let name: String

@@ -60,15 +60,19 @@ struct LauncherView: View {
                 Spacer()
             } else {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 12) {
-                        ForEach(conn.launchers) { item in
-                            tile(item)
+                    VStack(alignment: .leading, spacing: 12) {
+                        if !conn.launchers.isEmpty {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 10)], spacing: 12) {
+                                ForEach(conn.launchers) { item in
+                                    tile(item)
+                                }
+                            }
+                            Text("Pika jeshile = programi është i hapur (prekja e sjell përpara).")
+                                .font(.system(size: 11))
+                                .foregroundColor(Theme.textDim)
                         }
                     }
                 }
-                Text("Pika jeshile = programi është i hapur (prekja e sjell përpara).")
-                    .font(.system(size: 11))
-                    .foregroundColor(Theme.textDim)
             }
         }
         .padding(16)
@@ -108,7 +112,7 @@ struct LauncherView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.panel))
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Theme.raised))
             .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(pressed == item.index ? Theme.accent : Theme.stroke, lineWidth: pressed == item.index ? 2 : 1))
             .overlay(Circle().fill(item.running == true ? Theme.ok : Color.clear).frame(width: 10, height: 10).padding(10),

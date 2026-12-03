@@ -31,6 +31,7 @@ final class Connection: ObservableObject {
     @Published var launchers: [LauncherItem] = []
     @Published var launchersScanning = false
     @Published var paths: [PathItem] = []
+    @Published var sites: [SiteItem] = []
     @Published var explorerFolders: [ExplorerFolder]? = nil
 
     weak var transfers: TransferManager?
@@ -290,6 +291,9 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "sites":
+            guard let msg = try? decoder.decode(SitesMessage.self, from: body) else { return }
+            DispatchQueue.main.async { self.sites = msg.items }
         case "paths":
             guard let msg = try? decoder.decode(PathsMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.paths = msg.items }
@@ -441,6 +445,8 @@ final class Connection: ObservableObject {
     func requestLaunchers() { send(["type": "launchers_request"]) }
 
     func requestPaths() { send(["type": "paths_request"]) }
+    func requestSites() { send(["type": "sites_request"]) }
+    func openSite(_ id: String) { send(["type": "site_open", "id": id]) }
     func insertPath(_ id: String, enter: Bool) { send(["type": "path_insert", "id": id, "enter": enter]) }
     func revealPath(_ id: String) { send(["type": "path_reveal", "id": id]) }
     func copyPath(_ id: String) { send(["type": "path_copy", "id": id]) }

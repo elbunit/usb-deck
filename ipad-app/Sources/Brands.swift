@@ -121,7 +121,13 @@ struct BrandsView: View {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 10)], spacing: 10) {
                     ForEach(Array(brand.colors.enumerated()), id: \.offset) { ci, c in
                         Button {
-                            selectedColor = (selectedColor == ci) ? nil : ci
+                            // one tap: After Effects in front -> colour the selected layers,
+                            // anything else -> copy the HEX to the PC clipboard
+                            selectedColor = ci
+                            conn.colorAction(c.hex, action: "smart")
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                                if selectedColor == ci { selectedColor = nil }
+                            }
                         } label: {
                             VStack(spacing: 0) {
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -130,6 +136,8 @@ struct BrandsView: View {
                                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
                                         .strokeBorder(selectedColor == ci ? Color.white : Color.white.opacity(0.12),
                                                       lineWidth: selectedColor == ci ? 3 : 1))
+                                    .scaleEffect(selectedColor == ci ? 0.94 : 1)
+                                    .animation(.easeOut(duration: 0.12), value: selectedColor)
                                 VStack(spacing: 1) {
                                     Text(c.hex).font(.system(size: 12, weight: .bold, design: .monospaced))
                                     if !c.name.isEmpty {
@@ -140,27 +148,30 @@ struct BrandsView: View {
                             }
                             .foregroundColor(.white)
                         }
+                        .contextMenu {
+                            Button { conn.colorAction(c.hex, action: "ae") } label: {
+                                Label("Apliko në After Effects", systemImage: "sparkles")
+                            }
+                            Button { conn.colorAction(c.hex, action: "copy") } label: {
+                                Label("Kopjo HEX në PC", systemImage: "doc.on.doc")
+                            }
+                            Button { UIPasteboard.general.string = c.hex } label: {
+                                Label("Kopjo HEX në iPad", systemImage: "doc.on.clipboard")
+                            }
+                            Button {
+                                var list = conn.brands
+                                if list.indices.contains(i), list[i].colors.indices.contains(ci) {
+                                    list[i].colors.remove(at: ci)
+                                    conn.saveBrands(list)
+                                }
+                            } label: { Label("Fshi ngjyrën", systemImage: "trash") }
+                        }
                     }
                 }
 
-                if let ci = selectedColor, brand.colors.indices.contains(ci) {
-                    let hex = brand.colors[ci].hex
-                    HStack(spacing: 10) {
-                        actionButton("Kopjo HEX në PC", "doc.on.doc.fill", Theme.accent) { conn.colorAction(hex, action: "copy") }
-                        actionButton("Apliko në AE", "sparkles", Color(red: 0.48, green: 0.31, blue: 0.84)) { conn.colorAction(hex, action: "ae") }
-                        actionButton("Fshi", "trash", Theme.bad) {
-                            var list = conn.brands
-                            if list.indices.contains(i), list[i].colors.indices.contains(ci) {
-                                list[i].colors.remove(at: ci)
-                                conn.saveBrands(list)
-                            }
-                            selectedColor = nil
-                        }
-                    }
-                    Text("“Apliko në AE”: shape → Fill, tekst → ngjyra e tekstit, solid → ngjyra, të tjerat → efekti Fill.")
-                        .font(.system(size: 11))
-                        .foregroundColor(Theme.textDim)
-                }
+                Text("Prek një ngjyrë: nëse After Effects është përpara, ngjyros layer-at e zgjedhur (tekst, shape, solid, të tjerët me efektin Fill); përndryshe kopjon HEX-in në PC. Mbaje gishtin për më shumë.")
+                    .font(.system(size: 11))
+                    .foregroundColor(Theme.textDim)
 
                 Divider().background(Theme.stroke)
 
