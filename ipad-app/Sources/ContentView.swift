@@ -55,6 +55,8 @@ struct ContentView: View {
     @State private var showPanel = true
     @State private var panelTab = 0           // 0 = Jog, 1 = Ease
     @State private var jogModeByProfile: [String: String] = [:]
+    @AppStorage("jogBig") private var jogBig = false
+    @AppStorage("jogClickSound") private var jogSound = true
     @State private var dimmed = false
     @State private var savedBrightness: CGFloat = 0.8
     @State private var resting = false
@@ -315,17 +317,58 @@ struct ContentView: View {
 
     private func jogPanel(_ profile: Profile, _ jog: JogInfo) -> some View {
         let mode = jogModeByProfile[profile.id] ?? jog.modes.first?.id ?? "frame"
+        let current = jog.modes.first { $0.id == mode }
+        let canBig = current?.big == true
+        let big = canBig && jogBig
         return VStack(spacing: 14) {
             if jog.modes.count > 1 {
-                Picker("", selection: Binding(get: { mode }, set: { jogModeByProfile[profile.id] = $0 })) {
-                    ForEach(jog.modes) { m in Text(m.label).tag(m.id) }
+                // Chips that wrap: After Effects has many modes (frame, scale, rotation, opacity...).
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 6)], spacing: 6) {
+                    ForEach(jog.modes) { m in
+                        Button {
+                            jogModeByProfile[profile.id] = m.id
+                            JogFeedback.shared.prepare()
+                        } label: {
+                            Text(m.label)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 32)
+                                .background(RoundedRectangle(cornerRadius: 9)
+                                    .fill(m.id == mode ? Theme.accent : Theme.raised))
+                                .foregroundColor(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .pickerStyle(.segmented)
             }
-            JogWheelView { steps in
-                conn.jog(profile: profile, mode: mode, steps: steps)
+            JogWheelView(label: (current?.label ?? "") + (big ? " ×10" : "")) { steps in
+                conn.jog(profile: profile, mode: mode, steps: steps, big: big)
             }
             .aspectRatio(1, contentMode: .fit)
+
+            HStack(spacing: 10) {
+                if canBig {
+                    Button { jogBig.toggle() } label: {
+                        Label(jogBig ? "Hap ×10" : "Hap ×1", systemImage: jogBig ? "hare.fill" : "tortoise.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 40)
+                            .background(RoundedRectangle(cornerRadius: 10).fill(jogBig ? Theme.accent : Theme.raised))
+                            .foregroundColor(.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+                Button { jogSound.toggle() } label: {
+                    Image(systemName: jogSound ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 52, height: 40)
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.raised))
+                        .foregroundColor(jogSound ? .white : .white.opacity(0.4))
+                }
+                .buttonStyle(.plain)
+            }
 
             if !jog.transport.isEmpty {
                 HStack(spacing: 10) {

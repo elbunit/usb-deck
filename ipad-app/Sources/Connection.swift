@@ -438,8 +438,8 @@ final class Connection: ObservableObject {
         send(["type": "button", "event": down ? "down" : "up", "profile": profile.id, "button": button.id])
     }
 
-    func jog(profile: Profile, mode: String, steps: Int) {
-        send(["type": "jog", "profile": profile.id, "mode": mode, "steps": steps])
+    func jog(profile: Profile, mode: String, steps: Int, big: Bool = false) {
+        send(["type": "jog", "profile": profile.id, "mode": mode, "steps": steps, "big": big])
     }
 
     func transport(profile: Profile, name: String) {

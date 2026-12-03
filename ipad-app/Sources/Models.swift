@@ -44,6 +44,7 @@ struct JogInfo: Decodable, Hashable {
 struct JogMode: Decodable, Hashable, Identifiable {
     let id: String
     let label: String
+    let big: Bool?          // true = the mode has a ×10 key pair
 }
 
 // MARK: - Wire messages
