@@ -192,6 +192,7 @@ struct BrandsView: View {
 
                 Divider().background(Theme.stroke)
 
+                Group {
                 Text("Shto ngjyrë").font(.system(size: 15, weight: .bold))
                 HStack(spacing: 10) {
                     ColorPicker("", selection: $pickerColor, supportsOpacity: false)
@@ -224,6 +225,7 @@ struct BrandsView: View {
                             .background(Capsule().fill(Theme.raised))
                     }
                     .disabled(parseHexes(hexPaste).isEmpty)
+                }
                 }
             }
             .padding(16)

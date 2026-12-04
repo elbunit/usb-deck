@@ -305,6 +305,7 @@ struct AppearanceSheet: View {
         NavigationView {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    Group {
                     Text("Tema").font(.headline)
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(DeckTheme.allCases) { t in themeCard(t) }
@@ -316,7 +317,9 @@ struct AppearanceSheet: View {
                             set: { brandHex = $0.hexString }), supportsOpacity: false)
                             .font(.system(size: 16, weight: .semibold))
                     }
+                    }
 
+                    Group {
                     Text("Sfondi").font(.headline)
                     Toggle("Shkëlqim me ngjyrën e programit", isOn: $glow)
                         .onChange(of: glow) { _ in
@@ -328,24 +331,32 @@ struct AppearanceSheet: View {
                         .onChange(of: video) { _ in conn.setAmbient(Appearance.videoColors) }
                     Text("Sfondi merr ngjyrat më të forta të asaj që sheh në PC (pa ndërfaqen gri të programit). Kapet një pamje e vogël çdo 1.5 sekonda – nuk e ngarkon PC-në.")
                         .font(.system(size: 12)).foregroundColor(Theme.textDim)
+                    }
 
+                    Group {
                     Toggle("Sfondi pulson me zërin e PC-së (muzika, timeline-i)", isOn: $pulse)
                         .disabled(!glow)
                         .onChange(of: pulse) { _ in conn.setPulse(Appearance.audioPulse) }
                     Toggle("Ngjyrat e brendit sipas projektit të hapur", isOn: $brandAuto)
                     Text("Kur emri i projektit përmban emrin e një brendi (p.sh. “Vera_Reklama.prproj” → Vera), sfondi merr ngjyrat e atij brendi.")
                         .font(.system(size: 12)).foregroundColor(Theme.textDim)
+                    }
 
+                    Group {
                     Text("Lëvizja").font(.headline)
                     Toggle("Valë drite kur shtyp një buton", isOn: $ripple)
                     Toggle("Ikona që lëvizin kur i shtyp", isOn: $iconAnim)
                     Toggle("Butoni anohet në 3D nën gisht", isOn: $tilt)
                     Toggle("Animacion kur lidhet kablloja", isOn: $boot)
+                    }
 
+                    Group {
                     Text("Hapësira").font(.headline)
                     Toggle("Ora, projekti dhe render-i sipër butonave", isOn: $strip)
                     Toggle("Sidebar i hollë (vetëm ikona, hapet me prekje)", isOn: $slim)
+                    }
 
+                    Group {
                     Text("Kur nuk e përdor").font(.headline)
                     Picker("Ora e pushimit pas", selection: $restMinutes.animation()) {
                         Text("Kurrë").tag(0); Text("2 min").tag(2); Text("5 min").tag(5)
@@ -360,10 +371,13 @@ struct AppearanceSheet: View {
                         .disabled(restMinutes == 0 || sleepMinutes == 0)
                     Text("Ekrani i zi: ndriçimi shkon në minimum dhe nuk shfaqet asgjë – një prekje dhe je prapë te butonat. Me “fiket plotësisht”, iPad-i fik ekranin vetë sipas Auto-Lock; kur e zgjon, hapet direkt USB Deck (nëse ke kod, iPad-i ta kërkon).")
                         .font(.system(size: 12)).foregroundColor(Theme.textDim)
+                    }
 
+                    Group {
                     Text("Butonat").font(.headline)
                     Text("Foto të veta dhe dritën LED (ndez/fik) i vendos te editori në PC: kliko butonin → “Foto e vet” / “Drita LED”.")
                         .font(.system(size: 13)).foregroundColor(Theme.textDim)
+                    }
                 }
                 .padding(22)
             }
