@@ -227,8 +227,7 @@ struct ContentView: View {
                                         if !done.path.isEmpty { conn.reveal(done.path) }
                                         withAnimation { conn.renderDone = nil }
                                     },
-                                    onClose: { withAnimation { conn.renderDone = nil } },
-                                  onYouTube: youTubeAction(for: done))
+                                    onClose: { withAnimation { conn.renderDone = nil } })
                     .transition(.opacity)
                     .zIndex(10)
             } else if let done = conn.renderDone {
@@ -237,7 +236,8 @@ struct ContentView: View {
                                       conn.reveal(done.path)
                                       withAnimation { conn.renderDone = nil }
                                   },
-                                  onClose: { withAnimation { conn.renderDone = nil } })
+                                  onClose: { withAnimation { conn.renderDone = nil } },
+                                  onYouTube: youTubeAction(for: done))
                     .transition(.opacity)
                     .zIndex(10)
             }
