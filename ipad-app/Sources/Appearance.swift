@@ -45,20 +45,14 @@ enum Appearance {
     static let pulseKey = "usbdeck.audioPulse"        // background reacts to the PC's sound
     static let tiltKey = "usbdeck.tilt"               // buttons tilt in 3D under the finger
 
-    static var audioPulse: Bool {
-        let d = UserDefaults.standard
-        return (d.object(forKey: pulseKey) as? Bool ?? true) && (d.object(forKey: glowKey) as? Bool ?? true)
-    }
+    static var audioPulse: Bool { false }       // background is a fixed colour now
 
     static var theme: DeckTheme {
         DeckTheme(rawValue: UserDefaults.standard.string(forKey: themeKey) ?? "") ?? .studio
     }
     static var brandHex: String { UserDefaults.standard.string(forKey: brandKey) ?? "#E8336D" }
     /// Ask the PC for the video colours only when they are shown.
-    static var videoColors: Bool {
-        let d = UserDefaults.standard
-        return (d.object(forKey: videoKey) as? Bool ?? true) && (d.object(forKey: glowKey) as? Bool ?? true)
-    }
+    static var videoColors: Bool { false }      // background is a fixed colour now
 }
 
 extension Color {
@@ -78,72 +72,21 @@ extension Color {
 /// Premiere = blue-violet...) and, when "colours from the video" is on, the strongest colours of the
 /// picture you are editing on the PC. Animated by Core Animation (cheap), not frame by frame.
 struct AmbientBackground: View {
-    @EnvironmentObject var conn: Connection
+    /// Kept for compatibility with the callers; the background no longer follows it.
     let profileColor: Color
-    @AppStorage(Appearance.glowKey) private var glow = true
-    @AppStorage(Appearance.themeKey) private var themeRaw = DeckTheme.studio.rawValue
-    @State private var drift = false
 
-    @AppStorage(Appearance.brandAutoKey) private var brandAuto = true
-
-    private var palette: [Color] {
-        if brandAuto, let brand = conn.currentBrand, !brand.colors.isEmpty {
-            let c = brand.colors.prefix(3).map { Color(hex: $0.hex, fallback: profileColor) }
-            return c.count == 3 ? Array(c) : (c + [profileColor, c[0]]).prefix(3).map { $0 }
-        }
-        let video = conn.ambientColors.map { Color(hex: $0, fallback: profileColor) }
-        switch video.count {
-        case 0: return [profileColor, profileColor.opacity(0.7), Theme.accent.opacity(0.6)]
-        case 1: return [video[0], profileColor, video[0].opacity(0.7)]
-        case 2: return [video[0], video[1], profileColor]
-        default: return Array(video.prefix(3))
-        }
-    }
-
-    private var strength: Double {
-        switch Theme.style {
-        case .oled: return 0.22
-        case .neon: return 0.42
-        case .glass: return 0.5
-        default: return 0.34
-        }
-    }
-
+    /// One calm colour, drawn once: no animation, no blur, nothing recalculated while you work.
     var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width, h = geo.size.height
-            ZStack {
-                Theme.background
-                if glow {
-                    let p = palette
-                    blob(p[0], size: w * 0.75)
-                        .offset(x: drift ? -w * 0.30 : -w * 0.18, y: drift ? -h * 0.32 : -h * 0.18)
-                    blob(p[1], size: w * 0.65)
-                        .offset(x: drift ? w * 0.28 : w * 0.36, y: drift ? h * 0.30 : h * 0.12)
-                    blob(p[2], size: w * 0.5)
-                        .offset(x: drift ? w * 0.05 : -w * 0.12, y: drift ? h * 0.05 : h * 0.34)
-                    PulseLayer(colors: p)
-                    // vignette keeps the edges dark so buttons stay readable
-                    RadialGradient(colors: [.clear, Theme.background.opacity(0.85)],
-                                   center: .center, startRadius: min(w, h) * 0.2, endRadius: max(w, h) * 0.75)
-                }
+        ZStack {
+            Theme.background
+            if Theme.style != .oled {
+                LinearGradient(colors: [Color(red: 0.13, green: 0.12, blue: 0.24).opacity(0.85),
+                                        Color(red: 0.05, green: 0.07, blue: 0.13).opacity(0.0)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            .frame(width: w, height: h)
-            .animation(.easeInOut(duration: 1.4), value: conn.ambientColors)
-            .animation(.easeInOut(duration: 1.4), value: conn.currentBrand?.id)
-            .animation(.easeInOut(duration: 0.9), value: profileColor)
         }
         .ignoresSafeArea()
-        .onAppear {
-            withAnimation(.easeInOut(duration: 14).repeatForever(autoreverses: true)) { drift = true }
-        }
-    }
-
-    private func blob(_ color: Color, size: CGFloat) -> some View {
-        Circle()
-            .fill(color.opacity(strength))
-            .frame(width: size, height: size)
-            .blur(radius: size * 0.22)
+        .allowsHitTesting(false)
     }
 }
 
@@ -317,29 +260,6 @@ struct AppearanceSheet: View {
                             set: { brandHex = $0.hexString }), supportsOpacity: false)
                             .font(.system(size: 16, weight: .semibold))
                     }
-                    }
-
-                    Group {
-                    Text("Sfondi").font(.headline)
-                    Toggle("Shkëlqim me ngjyrën e programit", isOn: $glow)
-                        .onChange(of: glow) { _ in
-                            conn.setAmbient(Appearance.videoColors)
-                            conn.setPulse(Appearance.audioPulse)
-                        }
-                    Toggle("Ngjyrat nga videoja që po monton", isOn: $video)
-                        .disabled(!glow)
-                        .onChange(of: video) { _ in conn.setAmbient(Appearance.videoColors) }
-                    Text("Sfondi merr ngjyrat më të forta të asaj që sheh në PC (pa ndërfaqen gri të programit). Kapet një pamje e vogël çdo 1.5 sekonda – nuk e ngarkon PC-në.")
-                        .font(.system(size: 12)).foregroundColor(Theme.textDim)
-                    }
-
-                    Group {
-                    Toggle("Sfondi pulson me zërin e PC-së (muzika, timeline-i)", isOn: $pulse)
-                        .disabled(!glow)
-                        .onChange(of: pulse) { _ in conn.setPulse(Appearance.audioPulse) }
-                    Toggle("Ngjyrat e brendit sipas projektit të hapur", isOn: $brandAuto)
-                    Text("Kur emri i projektit përmban emrin e një brendi (p.sh. “Vera_Reklama.prproj” → Vera), sfondi merr ngjyrat e atij brendi.")
-                        .font(.system(size: 12)).foregroundColor(Theme.textDim)
                     }
 
                     Group {
