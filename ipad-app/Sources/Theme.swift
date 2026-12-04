@@ -1,13 +1,44 @@
 import SwiftUI
 import UIKit
 
+/// Colours of the whole app. They follow the theme chosen in "Pamja" (Studio / OLED / Neon / Brendi).
 enum Theme {
-    static let background = Color(red: 0.055, green: 0.058, blue: 0.066)
-    static let panel = Color(red: 0.085, green: 0.089, blue: 0.10)
-    static let raised = Color(red: 0.13, green: 0.135, blue: 0.15)
-    static let stroke = Color.white.opacity(0.07)
+    static var style: DeckTheme { Appearance.theme }
+
+    static var background: Color {
+        switch style {
+        case .studio, .brand: return Color(red: 0.050, green: 0.053, blue: 0.062)
+        case .glass: return Color(red: 0.045, green: 0.05, blue: 0.075)
+        case .oled: return Color.black
+        case .neon: return Color(red: 0.025, green: 0.022, blue: 0.055)
+        }
+    }
+    static var panel: Color {
+        switch style {
+        case .studio, .brand: return Color(red: 0.078, green: 0.082, blue: 0.094).opacity(0.92)
+        case .glass: return Color.white.opacity(0.06)
+        case .oled: return Color(red: 0.03, green: 0.03, blue: 0.035).opacity(0.94)
+        case .neon: return Color(red: 0.045, green: 0.04, blue: 0.09).opacity(0.9)
+        }
+    }
+    static var raised: Color {
+        switch style {
+        case .studio, .brand: return Color(red: 0.135, green: 0.14, blue: 0.158)
+        case .glass: return Color.white.opacity(0.10)
+        case .oled: return Color(red: 0.09, green: 0.09, blue: 0.10)
+        case .neon: return Color(red: 0.10, green: 0.09, blue: 0.18)
+        }
+    }
+    static var stroke: Color { style == .neon ? accent.opacity(0.25) : Color.white.opacity(style == .glass ? 0.14 : 0.07) }
     static let textDim = Color.white.opacity(0.55)
-    static let accent = Color(red: 0.32, green: 0.55, blue: 1.0)
+    static var accent: Color {
+        switch style {
+        case .studio, .oled: return Color(red: 0.32, green: 0.55, blue: 1.0)
+        case .glass: return Color(red: 0.45, green: 0.7, blue: 1.0)
+        case .neon: return Color(red: 0.0, green: 0.88, blue: 1.0)
+        case .brand: return Color(hex: Appearance.brandHex, fallback: Color(red: 0.32, green: 0.55, blue: 1.0))
+        }
+    }
     static let ok = Color(red: 0.2, green: 0.8, blue: 0.45)
     static let bad = Color(red: 0.95, green: 0.33, blue: 0.33)
     static let defaultButton = Color(red: 0.25, green: 0.27, blue: 0.31)

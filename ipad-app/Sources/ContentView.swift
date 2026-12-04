@@ -67,15 +67,28 @@ struct ContentView: View {
     private let restTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
     @State private var tool: Tool?
     @State private var screenFull = false
+    @State private var showAppearance = false
+    @State private var focus = false
+    @State private var sidebarOpen = false
+    @State private var showBoot = false
+    @State private var bootToken = 0
+    @AppStorage(Appearance.slimKey) private var slimSidebar = true
+    @AppStorage(Appearance.bootKey) private var bootAnim = true
+    @AppStorage(Appearance.themeKey) private var themeRaw = DeckTheme.studio.rawValue
+    @AppStorage(Appearance.brandKey) private var brandHex = "#E8336D"
+    @AppStorage(Appearance.stripKey) private var showStrip = true
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Theme.background.ignoresSafeArea()
+            AmbientBackground(profileColor: Color(hex: conn.activeProfile?.color, fallback: Theme.accent))
                 .onReceive(restTimer) { _ in
                     guard restMinutes > 0, !resting, conn.renderDone == nil, !screenFull else { return }
                     if Date().timeIntervalSince(lastTouch) > Double(restMinutes) * 60 {
                         withAnimation(.easeIn(duration: 0.6)) { resting = true }
                     }
+                }
+                .onChange(of: conn.connected) { on in
+                    if on { runBoot() }
                 }
                 .onChange(of: conn.renderDone?.id) { _ in
                     if conn.renderDone != nil { resting = false; lastTouch = Date() }
@@ -89,11 +102,21 @@ struct ContentView: View {
 
             if conn.config == nil {
                 WaitingView(connected: conn.connected)
+            } else if let profile = conn.activeProfile, focus {
+                FocusDeck(profile: profile) {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { focus = false }
+                }
+                .transition(.opacity.combined(with: .scale(scale: 1.04)))
             } else if let profile = conn.activeProfile {
                 HStack(spacing: 0) {
                     if !screenFull {
-                        Sidebar(profile: profile, showPanel: $showPanel, tool: $tool, dimmed: dimmed, toggleDim: toggleDim)
-                            .frame(width: 190)
+                        Sidebar(profile: profile, showPanel: $showPanel, tool: $tool, dimmed: dimmed, toggleDim: toggleDim,
+                                openAppearance: { showAppearance = true },
+                                compact: slimSidebar && !sidebarOpen,
+                                onToggle: slimSidebar ? {
+                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { sidebarOpen.toggle() }
+                                } : nil)
+                            .frame(width: slimSidebar && !sidebarOpen ? 72 : 190)
                             .background(Theme.panel)
                     }
 
@@ -139,7 +162,7 @@ struct ContentView: View {
             }
 
             // "Folders": hidden on the right edge, reachable from every screen
-            if conn.config != nil && !screenFull {
+            if conn.config != nil && !screenFull && !focus {
                 // left: programs · right: folders · top: deck profiles
                 ProgramsDrawer().zIndex(5)
                 FoldersDrawer().zIndex(5)
@@ -152,16 +175,13 @@ struct ContentView: View {
                 SitesBubble().zIndex(6)
             }
 
-            if let toast = conn.toast {
-                Text(toast)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .background(Capsule().fill(Color.black.opacity(0.85)))
-                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.12)))
-                    .padding(.bottom, 24)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            // "Dynamic Island": messages from the PC grow out of a black capsule at the top
+            if conn.macro.state == "recording" {
+                MacroRecordingBar()
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .zIndex(9)
+            } else {
+                IslandView().zIndex(8)
             }
 
             // banners on top of everything (except the full-screen render screens)
@@ -185,10 +205,17 @@ struct ContentView: View {
                     ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
                 }
 
+            if showBoot {
+                BootOverlay()
+                    .transition(.opacity)
+                    .zIndex(11)
+            }
+
             if resting {
-                ScreenSaver(onWake: {
+                ScreenSaver(onWake: { fromSleep in
                     withAnimation(.easeOut(duration: 0.25)) { resting = false }
                     lastTouch = Date()
+                    if fromSleep { runBoot() } else { bootToken += 1 }   // buttons come back in a wave
                 })
                 .transition(.opacity)
                 .zIndex(9)
@@ -215,8 +242,32 @@ struct ContentView: View {
                     .zIndex(10)
             }
         }
+        // a new theme rebuilds the screen so every colour follows it
+        .id(themeRaw + brandHex)
         // any touch anywhere resets the rest-screen timer (watched at window level, never steals touches)
         .onAppear { TouchWatcher.install { lastTouch = Date() } }
+        .sheet(isPresented: $showAppearance) {
+            AppearanceSheet().environmentObject(conn)
+        }
+        .sheet(isPresented: Binding(get: { conn.macro.state == "stopped" },
+                                    set: { if !$0 && conn.macro.state == "stopped" { conn.macroCancel() } })) {
+            if let profile = conn.activeProfile {
+                let pi = pageByProfile[profile.id] ?? 0
+                MacroSaveSheet(profile: profile,
+                               page: pi < profile.pages.count ? profile.pages[pi].name : "")
+                    .environmentObject(conn)
+            }
+        }
+    }
+
+    /// Light runs up the cable, the logo lights up, then the buttons arrive in a wave.
+    private func runBoot() {
+        guard bootAnim, !showBoot else { bootToken += 1; return }
+        withAnimation(.easeOut(duration: 0.2)) { showBoot = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+            bootToken += 1
+            withAnimation(.easeOut(duration: 0.45)) { showBoot = false }
+        }
     }
 
     /// "Upload to YouTube" button on the render screen - only for video files.
@@ -237,17 +288,45 @@ struct ContentView: View {
 
         return VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Text(profile.name)
-                    .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(.white)
-                Spacer()
+                if showStrip {
+                    StatusStrip(profile: profile)
+                } else {
+                    Text(profile.name)
+                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                    Spacer()
+                }
+                // ⏺ record a macro: do the work on the PC, ⏹ -> new button
+                Button {
+                    conn.macroStart()
+                } label: {
+                    Image(systemName: "record.circle")
+                        .font(.system(size: 16, weight: .bold))
+                        .frame(width: 38, height: 34)
+                        .background(Capsule().fill(Theme.raised))
+                        .foregroundColor(Color(red: 1, green: 0.35, blue: 0.35))
+                }
+                .disabled(!conn.connected || conn.macro.state == "recording")
+                .accessibilityLabel("Regjistro makro")
+                Button {
+                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { focus = true }
+                } label: {
+                    Image(systemName: "scope")
+                        .font(.system(size: 15, weight: .bold))
+                        .frame(width: 38, height: 34)
+                        .background(Capsule().fill(Theme.raised))
+                        .foregroundColor(.white)
+                }
+                .accessibilityLabel("Fokus")
                 if pages.count > 1 {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         Button {
-                            pageByProfile[profile.id] = index
+                            withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                pageByProfile[profile.id] = index
+                            }
                         } label: {
                             Text(page.name)
-                                .font(.system(size: 14, weight: .semibold))
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 8)
                                 .background(Capsule().fill(index == current ? Color(hex: profile.color, fallback: Theme.accent) : Theme.raised))
@@ -265,11 +344,23 @@ struct ContentView: View {
                     .foregroundColor(Theme.textDim)
                 Spacer()
             } else {
-                ButtonGrid(page: pages[current], grid: grid,
-                           fallback: Color(hex: profile.color, fallback: Theme.defaultButton)) { button, down in
-                    conn.buttonEvent(button, profile: profile, down: down)
+                // switching program: the whole grid turns over like a card (3D)
+                ZStack {
+                    ZStack {
+                        ButtonGrid(page: pages[current], grid: grid,
+                                   fallback: Color(hex: profile.color, fallback: Theme.defaultButton)) { button, down in
+                            conn.buttonEvent(button, profile: profile, down: down)
+                        }
+                        .id("\(profile.id)-\(current)-\(bootToken)")
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)),
+                                                removal: .opacity.combined(with: .scale(scale: 1.03))))
+                    }
+                    .id(profile.id)
+                    .transition(.asymmetric(
+                        insertion: .modifier(active: FlipEffect(angle: -90, fade: 0), identity: FlipEffect(angle: 0, fade: 1)),
+                        removal: .modifier(active: FlipEffect(angle: 90, fade: 0), identity: FlipEffect(angle: 0, fade: 1))))
                 }
-                .id("\(profile.id)-\(current)")
+                .animation(.spring(response: 0.6, dampingFraction: 0.82), value: profile.id)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
                 .gesture(
@@ -277,7 +368,11 @@ struct ContentView: View {
                         .onEnded { value in
                             guard abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
                             let next = value.translation.width < 0 ? current + 1 : current - 1
-                            if next >= 0 && next < pages.count { pageByProfile[profile.id] = next }
+                            if next >= 0 && next < pages.count {
+                                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                                    pageByProfile[profile.id] = next
+                                }
+                            }
                         }
                 )
             }
@@ -419,6 +514,56 @@ private struct ButtonGrid: View {
     let fallback: Color
     let onEvent: (DeckButton, Bool) -> Void
 
+    @State private var ripples: [Ripple] = []
+    @AppStorage(Appearance.rippleKey) private var rippleOn = true
+
+    private struct Ripple: Identifiable {
+        let id = UUID()
+        let center: CGPoint
+        let size: CGFloat
+        let color: Color
+    }
+
+    /// One visible pad: its first slot, the button and how many cells it covers.
+    private struct Cell: Identifiable {
+        let index: Int
+        let row: Int
+        let col: Int
+        let w: Int
+        let h: Int
+        let button: DeckButton?
+        var id: Int { index }
+    }
+
+    /// Big buttons (2×1, 1×2, 2×2) take the slots next to them; those slots are skipped.
+    private func layout(rows: Int, cols: Int) -> [Cell] {
+        var covered = Set<Int>()
+        var cells: [Cell] = []
+        for index in 0..<(rows * cols) {
+            if covered.contains(index) { continue }
+            let r = index / cols, c = index % cols
+            let button: DeckButton? = index < page.buttons.count ? page.buttons[index] : nil
+            let w = button == nil ? 1 : max(1, min(button?.w ?? 1, cols - c))
+            let h = button == nil ? 1 : max(1, min(button?.h ?? 1, rows - r))
+            if w > 1 || h > 1 {
+                for dr in 0..<h {
+                    for dc in 0..<w where !(dr == 0 && dc == 0) {
+                        covered.insert((r + dr) * cols + c + dc)
+                    }
+                }
+            }
+            cells.append(Cell(index: index, row: r, col: c, w: w, h: h, button: button))
+        }
+        return cells
+    }
+
+    private func addRipple(center: CGPoint, size: CGFloat, color: Color) {
+        let r = Ripple(center: center, size: size, color: color)
+        ripples.append(r)
+        if ripples.count > 6 { ripples.removeFirst(ripples.count - 6) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { ripples.removeAll { $0.id == r.id } }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let rows = max(grid.rows, 1)
@@ -427,21 +572,43 @@ private struct ButtonGrid: View {
             let cellW = (geo.size.width - spacing * CGFloat(cols - 1)) / CGFloat(cols)
             let fullH = (geo.size.height - spacing * CGFloat(rows - 1)) / CGFloat(rows)
             let cellH = min(fullH, cellW * 1.45)   // fill the height, but never absurdly tall
-            VStack(spacing: spacing) {
-                ForEach(0..<rows, id: \.self) { r in
-                    HStack(spacing: spacing) {
-                        ForEach(0..<cols, id: \.self) { c in
-                            let index = r * cols + c
-                            let button: DeckButton? = index < page.buttons.count ? page.buttons[index] : nil
-                            DeckButtonView(button: button, fallbackColor: fallback,
-                                           ack: button.flatMap { conn.acks[$0.id] },
-                                           onDown: { if let b = button { onEvent(b, true) } },
-                                           onUp: { if let b = button { onEvent(b, false) } })
-                                .frame(width: max(cellW, 10), height: max(cellH, 10))
-                        }
-                    }
+            let totalH = cellH * CGFloat(rows) + spacing * CGFloat(rows - 1)
+            ZStack(alignment: .topLeading) {
+                ForEach(layout(rows: rows, cols: cols)) { cell in
+                    let button = cell.button
+                    let cw = cellW * CGFloat(cell.w) + spacing * CGFloat(cell.w - 1)
+                    let ch = cellH * CGFloat(cell.h) + spacing * CGFloat(cell.h - 1)
+                    let ox = CGFloat(cell.col) * (cellW + spacing)
+                    let oy = CGFloat(cell.row) * (cellH + spacing)
+                    DeckButtonView(button: button, fallbackColor: fallback,
+                                   ack: button.flatMap { conn.acks[$0.id] },
+                                   onDown: {
+                                       if let b = button {
+                                           if rippleOn {
+                                               addRipple(center: CGPoint(x: ox + cw / 2, y: oy + ch / 2),
+                                                         size: max(cw, ch) * 3.2,
+                                                         color: Color(hex: b.color, fallback: fallback))
+                                           }
+                                           onEvent(b, true)
+                                       }
+                                   },
+                                   onUp: { if let b = button { onEvent(b, false) } })
+                        .frame(width: max(cellW * CGFloat(cell.w) + spacing * CGFloat(cell.w - 1), 10),
+                               height: max(cellH * CGFloat(cell.h) + spacing * CGFloat(cell.h - 1), 10))
+                        .modifier(WaveIn(index: cell.index))
+                        .offset(x: ox, y: oy)
                 }
             }
+            .frame(width: geo.size.width, height: totalH, alignment: .topLeading)
+            // light waves from pressed buttons, over the neighbours
+            .overlay(
+                ZStack {
+                    ForEach(ripples) { r in
+                        RippleRing(color: r.color, size: r.size).position(r.center)
+                    }
+                }
+                .allowsHitTesting(false)
+            )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -458,14 +625,93 @@ private struct Sidebar: View {
     @Binding var tool: Tool?
     let dimmed: Bool
     let toggleDim: () -> Void
+    let openAppearance: () -> Void
+    var compact = false
+    var onToggle: (() -> Void)? = nil
 
     var body: some View {
+        if compact {
+            rail
+        } else {
+            full
+        }
+    }
+
+    /// Thin icon rail (72 pt): more room for the buttons. Tap the logo to open the full sidebar.
+    private var rail: some View {
+        VStack(spacing: 10) {
+            Button { onToggle?() } label: {
+                ZStack(alignment: .bottomTrailing) {
+                    Image(systemName: "square.grid.3x3.fill")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(Theme.accent)
+                        .frame(width: 48, height: 44)
+                    Circle().fill(conn.connected ? Theme.ok : Theme.bad)
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().strokeBorder(Color.black, lineWidth: 2))
+                }
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 14)
+
+            if !conn.renders.isEmpty {
+                Image(systemName: "film")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Theme.accent)
+                    .frame(width: 48, height: 26)
+                    .background(Capsule().fill(Theme.accent.opacity(0.18)))
+            }
+
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 6) {
+                    ForEach(Tool.allCases, id: \.self) { t in
+                        Button {
+                            tool = (tool == t) ? nil : t
+                        } label: {
+                            Image(systemName: Symbols.valid(t.symbol) ?? "square.grid.2x2")
+                                .font(.system(size: 17, weight: .semibold))
+                                .frame(width: 48, height: 44)
+                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .fill(tool == t ? Theme.accent.opacity(0.9) : Theme.raised))
+                                .overlay(Circle().fill(badge(for: t) ?? Color.clear).frame(width: 8, height: 8).padding(4),
+                                         alignment: .topTrailing)
+                                .foregroundColor(.white)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            VStack(spacing: 8) {
+                SidebarIconButton(symbol: showPanel ? "sidebar.right" : "sidebar.squares.right", active: showPanel) {
+                    showPanel.toggle()
+                }
+                SidebarIconButton(symbol: dimmed ? "sun.max.fill" : "moon.fill", active: dimmed, action: toggleDim)
+                SidebarIconButton(symbol: "paintbrush.fill", active: false, action: openAppearance)
+            }
+            .padding(.bottom, 14)
+        }
+        .padding(.horizontal, 12)
+        .foregroundColor(.white)
+    }
+
+    private var full: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: "square.grid.3x3.fill")
                     .foregroundColor(Theme.accent)
                 Text("USB Deck")
-                    .font(.system(size: 18, weight: .heavy))
+                    .font(.system(size: 18, weight: .heavy, design: .rounded))
+                Spacer(minLength: 0)
+                if let onToggle = onToggle {
+                    Button(action: onToggle) {
+                        Image(systemName: "chevron.left.2")
+                            .font(.system(size: 13, weight: .bold))
+                            .frame(width: 30, height: 30)
+                            .background(Circle().fill(Theme.raised))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
             .padding(.top, 16)
 
@@ -502,6 +748,7 @@ private struct Sidebar: View {
                     showPanel.toggle()
                 }
                 SidebarIconButton(symbol: dimmed ? "sun.max.fill" : "moon.fill", active: dimmed, action: toggleDim)
+                SidebarIconButton(symbol: "paintbrush.fill", active: false, action: openAppearance)
             }
             .padding(.bottom, 16)
         }

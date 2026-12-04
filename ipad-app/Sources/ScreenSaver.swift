@@ -8,20 +8,26 @@ import UIKit.UIGestureRecognizerSubclass
 struct ScreenSaver: View {
     @EnvironmentObject var conn: Connection
     @EnvironmentObject var np: NowPlaying
-    let onWake: () -> Void
+    /// Called on wake; `true` when the screen was completely dark (asleep).
+    let onWake: (Bool) -> Void
 
     @State private var now = Date()
     @State private var drift = CGSize.zero
     @State private var previousBrightness: CGFloat = 0.6
+    @State private var started = Date()
+    @State private var asleep = false
+    @AppStorage(Appearance.sleepKey) private var sleepMinutes = 10
+    @AppStorage(Appearance.allowLockKey) private var allowLock = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    init(onWake: @escaping () -> Void) {
+    init(onWake: @escaping (Bool) -> Void) {
         self.onWake = onWake
     }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
+            if !asleep {
             VStack(spacing: 18) {
                 Text(time)
                     .font(.system(size: 150, weight: .thin, design: .rounded))
@@ -65,16 +71,35 @@ struct ScreenSaver: View {
                     .padding(.top, 20)
             }
             .offset(drift)
+            .transition(.opacity)
+            }
         }
         .contentShape(Rectangle())
-        .onTapGesture { onWake() }
+        // any touch (tap or swipe) wakes it up immediately
+        .gesture(DragGesture(minimumDistance: 0).onEnded { _ in wake() })
         .onAppear {
             previousBrightness = UIScreen.main.brightness
             UIScreen.main.brightness = max(0.08, min(previousBrightness, 0.25))
+            started = Date()
         }
-        .onDisappear { UIScreen.main.brightness = previousBrightness }
+        .onDisappear {
+            UIScreen.main.brightness = previousBrightness
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        // back from the iPad's own lock screen: straight to the buttons
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            if asleep { wake() }
+        }
         .onReceive(tick) { t in
             now = t
+            // after a while longer, the screen goes completely dark ("off"); a render keeps it on
+            if !asleep, sleepMinutes > 0, conn.renders.isEmpty,
+               t.timeIntervalSince(started) > Double(sleepMinutes) * 60 {
+                withAnimation(.easeInOut(duration: 1.2)) { asleep = true }
+                UIScreen.main.brightness = 0
+                // let iPadOS switch the screen off by itself (Auto-Lock) to save the battery
+                if allowLock { UIApplication.shared.isIdleTimerDisabled = false }
+            }
             // move a little every 30 s against burn-in
             if Int(t.timeIntervalSince1970) % 30 == 0 {
                 withAnimation(.easeInOut(duration: 3)) {
@@ -82,6 +107,13 @@ struct ScreenSaver: View {
                 }
             }
         }
+    }
+
+    private func wake() {
+        let wasAsleep = asleep
+        UIApplication.shared.isIdleTimerDisabled = true
+        UIScreen.main.brightness = previousBrightness
+        onWake(wasAsleep)
     }
 
     private var time: String {

@@ -36,6 +36,9 @@ final class Connection: ObservableObject {
     @Published var campaigns: [CampaignItem] = []
     @Published var products: [ProductItem] = []
     @Published var acks: [String: ButtonAck] = [:]
+    @Published var macro = MacroState()                  // macro recorder (⏺ / ⏹)
+    @Published var ambientColors: [String] = []          // strongest colours of the video on the PC
+    @Published var buttonIcons: [String: UIImage] = [:]  // own pictures for buttons (from the editor)
     @Published var ytJob: YTEvent?
     @Published var ytLoggedIn = false
     @Published var ytVisibility = "unlisted"
@@ -236,6 +239,8 @@ final class Connection: ObservableObject {
         case "config":
             guard let msg = try? decoder.decode(ConfigMessage.self, from: body) else { return }
             DispatchQueue.main.async {
+                self.setAmbient(Appearance.videoColors)   // also after every reconnect
+                self.setPulse(Appearance.audioPulse)
                 self.config = msg.config
                 if !msg.config.profiles.contains(where: { $0.id == self.activeProfileID }) {
                     self.activeProfileID = msg.config.profiles.first?.id
@@ -249,6 +254,37 @@ final class Connection: ObservableObject {
                     self.activeProfileID = id
                 }
             }
+        case "macro":
+            guard let msg = try? decoder.decode(MacroMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                switch msg.state {
+                case "recording":
+                    self.macro.state = "recording"
+                    self.macro.count = msg.count ?? self.macro.count
+                case "stopped":
+                    self.macro = MacroState(state: "stopped", count: msg.count ?? 0, steps: msg.steps ?? [])
+                case "error":
+                    self.macro = MacroState()
+                    self.toast = "⏺ " + (msg.text ?? "Makroja dështoi")
+                default:
+                    self.macro = MacroState()
+                }
+            }
+        case "pulse":
+            guard let msg = try? decoder.decode(PulseMessage.self, from: body) else { return }
+            DispatchQueue.main.async { AudioPulseModel.shared.level = msg.v }
+        case "ambient":
+            guard let msg = try? decoder.decode(AmbientMessage.self, from: body) else { return }
+            DispatchQueue.main.async { self.ambientColors = msg.colors }
+        case "button_icons":
+            guard let msg = try? decoder.decode(ButtonIconsMessage.self, from: body) else { return }
+            var images: [String: UIImage] = [:]
+            for (id, b64) in msg.icons {
+                if let data = Data(base64Encoded: b64), let img = UIImage(data: data) {
+                    images[id] = img.preparingForDisplay() ?? img
+                }
+            }
+            DispatchQueue.main.async { self.buttonIcons = images }
         case "toast":
             guard let msg = try? decoder.decode(ToastMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.showToast(msg.text) }
@@ -436,6 +472,51 @@ final class Connection: ObservableObject {
 
     func buttonEvent(_ button: DeckButton, profile: Profile, down: Bool) {
         send(["type": "button", "event": down ? "down" : "up", "profile": profile.id, "button": button.id])
+    }
+
+    /// The brand of the project that is open (its name appears in the project name), if any.
+    var currentBrand: Brand? {
+        let names = [premiere?.project, timeSummary?.current?.project].compactMap { $0 }.filter { !$0.isEmpty }
+        guard !names.isEmpty else { return nil }
+        func fold(_ s: String) -> String {
+            s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                .replacingOccurrences(of: " ", with: "").replacingOccurrences(of: "_", with: "")
+                .replacingOccurrences(of: "-", with: "")
+        }
+        let hay = names.map(fold)
+        return brands
+            .filter { fold($0.name).count >= 3 }
+            .sorted { $0.name.count > $1.name.count }      // longest name first ("Vera Max" before "Vera")
+            .first { b in hay.contains { $0.contains(fold(b.name)) } }
+    }
+
+    // -- macro recorder --
+    func macroStart() {
+        macro = MacroState(state: "recording", count: 0, steps: [])
+        send(["type": "macro_start"])
+    }
+    func macroStop() { send(["type": "macro_stop"]) }
+    func macroCancel() {
+        macro = MacroState()
+        send(["type": "macro_cancel"])
+    }
+    func macroTest() { send(["type": "macro_test"]) }
+    func macroSave(name: String, symbol: String, color: String, profile: Profile, page: String) {
+        send(["type": "macro_save", "name": name, "symbol": symbol, "color": color,
+              "profile": profile.id, "page_name": page])
+        macro = MacroState()
+    }
+
+    /// Ask the PC for its sound level (the background pulses with it), or stop.
+    func setPulse(_ on: Bool) {
+        send(["type": "audio_pulse", "on": on])
+        if !on { AudioPulseModel.shared.level = 0 }
+    }
+
+    /// Ask the PC for the colours of the video on screen (background glow), or stop.
+    func setAmbient(_ on: Bool) {
+        send(["type": "ambient", "on": on])
+        if !on { ambientColors = [] }
     }
 
     func jog(profile: Profile, mode: String, steps: Int, big: Bool = false) {

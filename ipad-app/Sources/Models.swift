@@ -34,6 +34,11 @@ struct DeckButton: Decodable, Identifiable, Hashable {
     let symbol: String?
     let color: String?
     let mode: String?   // "tap" | "hold" | "repeat"
+    let icon: Bool?     // has its own picture (sent separately as "button_icons")
+    let led: Bool?      // on/off button with an LED
+    let w: Int?         // width in cells (1-2)
+    let h: Int?         // height in cells (1-2)
+    let live: String?   // "clock" | "timecode" | "volume" | "render" | "mic" | "today" | "project"
 }
 
 struct JogInfo: Decodable, Hashable {
@@ -53,6 +58,9 @@ struct Envelope: Decodable { let type: String }
 struct ConfigMessage: Decodable { let config: DeckConfig }
 struct ActiveMessage: Decodable { let profile: String?; let app: String? }
 struct ToastMessage: Decodable { let text: String }
+struct AmbientMessage: Decodable { let colors: [String] }
+struct PulseMessage: Decodable { let v: Double }
+struct ButtonIconsMessage: Decodable { let icons: [String: String] }
 
 // MARK: - Audio mixer
 
