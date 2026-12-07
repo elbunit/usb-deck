@@ -263,11 +263,25 @@ struct AppearanceSheet: View {
                     }
 
                     Group {
-                    Text("Lëvizja").font(.headline)
-                    Toggle("Valë drite kur shtyp një buton", isOn: $ripple)
-                    Toggle("Ikona që lëvizin kur i shtyp", isOn: $iconAnim)
-                    Toggle("Butoni anohet në 3D nën gisht", isOn: $tilt)
-                    Toggle("Animacion kur lidhet kablloja", isOn: $boot)
+                    Text("Efektet").font(.headline)
+                    Picker("", selection: Binding(get: { effectsLevel }, set: { setEffects($0) })) {
+                        Text("E thjeshtë").tag(0)
+                        Text("Standard").tag(1)
+                        Text("Me efekte").tag(2)
+                        if effectsLevel == 3 { Text("E imja").tag(3) }
+                    }
+                    .pickerStyle(.segmented)
+                    Text("E thjeshtë = pa animacione (më e shpejta) · Standard = ikonat lëvizin dhe animacioni i lidhjes · Me efekte = gjithçka.")
+                        .font(.system(size: 12)).foregroundColor(Theme.textDim)
+                    DisclosureGroup("Më shumë") {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Toggle("Valë drite kur shtyp një buton", isOn: $ripple)
+                            Toggle("Ikona që lëvizin kur i shtyp", isOn: $iconAnim)
+                            Toggle("Butoni anohet në 3D nën gisht", isOn: $tilt)
+                            Toggle("Animacion kur lidhet kablloja", isOn: $boot)
+                        }
+                        .padding(.top, 8)
+                    }
                     }
 
                     Group {
@@ -308,6 +322,25 @@ struct AppearanceSheet: View {
             }
         }
         .navigationViewStyle(.stack)
+    }
+
+    /// 0 simple, 1 standard, 2 all effects, 3 = own mix
+    private var effectsLevel: Int {
+        switch (ripple, iconAnim, tilt, boot) {
+        case (false, false, false, false): return 0
+        case (false, true, false, true): return 1
+        case (true, true, true, true): return 2
+        default: return 3
+        }
+    }
+
+    private func setEffects(_ level: Int) {
+        switch level {
+        case 0: ripple = false; iconAnim = false; tilt = false; boot = false
+        case 1: ripple = false; iconAnim = true; tilt = false; boot = true
+        case 2: ripple = true; iconAnim = true; tilt = true; boot = true
+        default: break
+        }
     }
 
     private func themeCard(_ t: DeckTheme) -> some View {

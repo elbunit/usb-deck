@@ -69,6 +69,8 @@ struct LiveButtonContent: View {
         .onReceive(tick) { t in
             if kind == "clock" { now = t }
             if kind == "today" && Int(t.timeIntervalSince1970) % 60 == 0 { conn.requestTime("today") }
+            // a live timecode on screen: ask Premiere for the playhead more often
+            if kind == "timecode" && Int(t.timeIntervalSince1970) % 3 == 0 { conn.send(["type": "ppro_fast"]) }
         }
     }
 

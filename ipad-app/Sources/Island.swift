@@ -75,7 +75,7 @@ struct IslandView: View {
         .frame(width: expanded ? 440 : 230, height: expanded ? 66 : 34)
         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: note)
         .animation(.spring(response: 0.45, dampingFraction: 0.72), value: render == nil)
-        .padding(.top, 8)
+        .padding(.top, 70)        // below the top bar, never over the programs
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(expanded)
         .onTapGesture { hide() }

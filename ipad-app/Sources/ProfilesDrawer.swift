@@ -20,6 +20,7 @@ struct ProfilesDrawer: View {
         } content: {
             panel
         }
+        .onDeckNav(.profiles) { open = true }
     }
 
     private func handle(_ isOpen: Bool) -> some View {

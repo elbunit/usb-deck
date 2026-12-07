@@ -10,11 +10,12 @@ struct ProgramsDrawer: View {
     var body: some View {
         EdgeDrawer(side: .leading, size: 380, open: $open) { isOpen in
             SideHandle(symbol: "square.grid.2x2.fill", open: isOpen, tint: Color(red: 0.55, green: 0.38, blue: 1),
-                       corners: [.topRight, .bottomRight], openSymbol: "chevron.left")
+                       corners: [.topRight, .bottomRight], openSymbol: "chevron.left", label: "Programet")
         } content: {
             LauncherView(onDone: { open = false })
         }
         .onChange(of: open) { v in if v { conn.requestLaunchers() } }
+        .onDeckNav(.programs) { open = true }
     }
 }
 

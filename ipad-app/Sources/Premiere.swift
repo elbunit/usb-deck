@@ -56,6 +56,7 @@ struct PremiereView: View {
     @State private var name = ""
     @State private var comment = ""
     @AppStorage("usbdeck.pproPreset") private var presetPath = ""
+    @State private var showVersions = false
     @AppStorage("usbdeck.pproRange") private var range = 0
     @AppStorage("usbdeck.pproStart") private var startNow = true
     @AppStorage("usbdeck.pproOrganizeDeep") private var organizeDeep = false
@@ -70,7 +71,14 @@ struct PremiereView: View {
             }
         }
         .foregroundColor(.white)
-        .onAppear { conn.send(["type": "ppro_status_request"]) }
+        .onAppear {
+            conn.send(["type": "ppro_status_request"])
+            conn.send(["type": "ppro_fast"])
+        }
+        // while this screen is open, Premiere reports the playhead 5x/s (otherwise 1x/s)
+        .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
+            conn.send(["type": "ppro_fast"])
+        }
     }
 
     // MARK: Not connected
@@ -309,6 +317,19 @@ struct PremiereView: View {
                     .disabled(presetPath.isEmpty || pp.sequence == nil)
                     Text("Kur mbaron, del njoftimi fullscreen “Render-i përfundoi”.")
                         .font(.system(size: 11)).foregroundColor(Theme.textDim)
+                    Button {
+                        showVersions = true
+                    } label: {
+                        Label("Versione me tekst të ndryshëm (p.sh. numra telefoni)", systemImage: "square.stack.3d.down.right.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.raised))
+                    }
+                    .disabled(pp.sequence == nil)
+                    .sheet(isPresented: $showVersions) {
+                        VersionsSheet().environmentObject(conn)
+                    }
                 }
                 .padding(14)
                 .background(RoundedRectangle(cornerRadius: 14).fill(Theme.panel))

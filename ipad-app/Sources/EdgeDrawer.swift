@@ -140,15 +140,25 @@ struct SideHandle: View {
     let tint: Color
     let corners: UIRectCorner
     let openSymbol: String
+    var label: String = ""
 
     var body: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Image(systemName: open ? openSymbol : symbol)
                 .font(.system(size: 14, weight: .bold))
-            Capsule().fill(Color.white.opacity(0.35)).frame(width: 3, height: 22)
+            if !label.isEmpty && !open {
+                // the name, written along the edge so it's clear what opens here
+                Text(label)
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .fixedSize()
+                    .rotationEffect(.degrees(corners.contains(.topRight) ? 90 : -90))
+                    .frame(width: 16, height: 70)
+            } else {
+                Capsule().fill(Color.white.opacity(0.35)).frame(width: 3, height: 22)
+            }
         }
         .foregroundColor(.white)
-        .frame(width: 26, height: 96)
+        .frame(width: 28, height: label.isEmpty || open ? 96 : 120)
         .background(DrawerTabShape(corners: corners).fill(open ? Theme.panel : tint.opacity(0.85)))
         .shadow(color: .black.opacity(0.35), radius: 6)
         .opacity(open ? 1 : 0.8)

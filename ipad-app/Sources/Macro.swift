@@ -57,7 +57,7 @@ struct MacroRecordingBar: View {
         .background(Capsule(style: .continuous).fill(Color(red: 0.55, green: 0.05, blue: 0.08)))
         .overlay(Capsule(style: .continuous).strokeBorder(Color.red.opacity(0.7), lineWidth: 1.5))
         .shadow(color: .red.opacity(0.45), radius: 18, y: 4)
-        .padding(.top, 10)
+        .padding(.top, 70)        // below the top bar
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear {
             withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { blink = true }

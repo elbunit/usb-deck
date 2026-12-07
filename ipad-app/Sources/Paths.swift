@@ -9,11 +9,12 @@ struct FoldersDrawer: View {
     var body: some View {
         EdgeDrawer(side: .trailing, size: 400, open: $open) { isOpen in
             SideHandle(symbol: "folder.fill", open: isOpen, tint: Theme.accent,
-                       corners: [.topLeft, .bottomLeft], openSymbol: "chevron.right")
+                       corners: [.topLeft, .bottomLeft], openSymbol: "chevron.right", label: "Folders")
         } content: {
             FoldersPanel(onDone: { open = false })
         }
         .onChange(of: open) { v in if v { conn.requestPaths() } }
+        .onDeckNav(.folders) { open = true }
     }
 }
 

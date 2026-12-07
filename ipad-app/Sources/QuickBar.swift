@@ -98,7 +98,7 @@ struct QuickBar: View {
 }
 
 /// Horizontal volume fader with relative drag (a tap never jumps the volume).
-private struct HorizontalFader: View {
+struct HorizontalFader: View {
     let value: Double
     let muted: Bool
     let onChange: (Double) -> Void

@@ -36,7 +36,9 @@ final class Connection: ObservableObject {
     @Published var campaigns: [CampaignItem] = []
     @Published var products: [ProductItem] = []
     @Published var acks: [String: ButtonAck] = [:]
-    @Published var macro = MacroState()                  // macro recorder (⏺ / ⏹)
+    @Published var macro = MacroState()
+    @Published var versionsTargets: VersionsTargetsMessage?    // text layers in Premiere (versions)
+    @Published var versionsStatus: VersionsStatus?                  // macro recorder (⏺ / ⏹)
     @Published var ambientColors: [String] = []          // strongest colours of the video on the PC
     @Published var buttonIcons: [String: UIImage] = [:]  // own pictures for buttons (from the editor)
     @Published var ytJob: YTEvent?
@@ -254,6 +256,12 @@ final class Connection: ObservableObject {
                     self.activeProfileID = id
                 }
             }
+        case "versions_targets":
+            guard let msg = try? decoder.decode(VersionsTargetsMessage.self, from: body) else { return }
+            DispatchQueue.main.async { self.versionsTargets = msg }
+        case "versions":
+            guard let msg = try? decoder.decode(VersionsStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.versionsStatus = msg }
         case "macro":
             guard let msg = try? decoder.decode(MacroMessage.self, from: body) else { return }
             DispatchQueue.main.async {

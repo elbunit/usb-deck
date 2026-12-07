@@ -68,6 +68,10 @@ struct ContentView: View {
     @State private var tool: Tool?
     @State private var screenFull = false
     @State private var showAppearance = false
+    @State private var showSearch = false
+    @State private var homeSheet: HomeSheet?
+    @State private var showLibrary = false
+    @State private var showGuide = false
     @State private var focus = false
     @State private var sidebarOpen = false
     @State private var showBoot = false
@@ -108,71 +112,65 @@ struct ContentView: View {
                 }
                 .transition(.opacity.combined(with: .scale(scale: 1.04)))
             } else if let profile = conn.activeProfile {
-                HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    // programs always visible at the top, search, render, clock
                     if !screenFull {
-                        Sidebar(profile: profile, showPanel: $showPanel, tool: $tool, dimmed: dimmed, toggleDim: toggleDim,
-                                openAppearance: { showAppearance = true },
-                                compact: slimSidebar && !sidebarOpen,
-                                onToggle: slimSidebar ? {
-                                    withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { sidebarOpen.toggle() }
-                                } : nil)
-                            .frame(width: slimSidebar && !sidebarOpen ? 72 : 190)
-                            .background(Theme.panel)
+                        TopBar(tool: $tool, showPanel: $showPanel, dimmed: dimmed, toggleDim: toggleDim)
                     }
+                    HStack(spacing: 0) {
+                        Group {
+                            switch tool {
+                            case .premiere: PremiereView()
+                            case .downloads: DownloadsView()
+                            case .campaigns: CampaignsView()
+                            case .products: ProductsView()
+                            case .scopes: ScopesView()
+                            case .mixer: MixerView()
+                            case .music: MusicView()
+                            case .ai: AssistantView()
+                            case .beats: BeatsView()
+                            case .screen: ScreenView(fullscreen: $screenFull)
+                            case .transfer: TransferView()
+                            case .revisions: RevisionsView()
+                            case .brands: BrandsView()
+                            case .projects: ProjectsView()
+                            case .expressions: ExpressionsView()
+                            case .time: TimeView()
+                            case .docs: DocsView()
+                            case nil: mainArea(profile)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .clipped()
 
-                    VStack(spacing: 0) {
-                    Group {
-                        switch tool {
-                        case .premiere: PremiereView()
-                        case .downloads: DownloadsView()
-                        case .campaigns: CampaignsView()
-                        case .products: ProductsView()
-                        case .scopes: ScopesView()
-                        case .mixer: MixerView()
-                        case .music: MusicView()
-                        case .ai: AssistantView()
-                        case .beats: BeatsView()
-                        case .screen: ScreenView(fullscreen: $screenFull)
-                        case .transfer: TransferView()
-                        case .revisions: RevisionsView()
-                        case .brands: BrandsView()
-                        case .projects: ProjectsView()
-                        case .expressions: ExpressionsView()
-                        case .time: TimeView()
-                        case .docs: DocsView()
-                        case nil: mainArea(profile)
+                        // right: the wheel + quick actions for this program
+                        if tool == nil && showPanel && !screenFull {
+                            ScrollView(showsIndicators: false) {
+                                VStack(spacing: 12) {
+                                    if hasPanel(profile) {
+                                        sidePanel(profile)
+                                            .background(RoundedRectangle(cornerRadius: 18).fill(Theme.panel))
+                                            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.stroke))
+                                    }
+                                    QuickActionsCard()
+                                }
+                                .padding(.vertical, 12)
+                            }
+                            .frame(width: 340)
+                            .padding(.trailing, 12)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
                         }
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
+                    // dock: the tools you use most + "Të gjitha"
                     if !screenFull {
-                        QuickBar(openMusic: { tool = .music })
-                    }
-                    }
-
-                    if showPanel && hasPanel(profile) && !screenFull {
-                        sidePanel(profile)
-                            .frame(width: 304)
-                            .background(Theme.panel)
-                            .transition(.move(edge: .trailing))
+                        DockBar(tool: $tool, badge: { dockBadge($0) })
                     }
                 }
                 .animation(.easeInOut(duration: 0.2), value: showPanel)
-                .onChange(of: tool) { t in if t != .screen { screenFull = false } }
-            }
-
-            // "Folders": hidden on the right edge, reachable from every screen
-            if conn.config != nil && !screenFull && !focus {
-                // left: programs · right: folders · top: deck profiles
-                ProgramsDrawer().zIndex(5)
-                FoldersDrawer().zIndex(5)
-                ProfilesDrawer(activeHighlighted: tool == nil) { id in
-                    tool = nil
-                    conn.selectProfileManually(id)
+                .onChange(of: tool) { t in
+                    if t != .screen { screenFull = false }
+                    if let t = t { ToolPrefs.shared.record(t) }
                 }
-                .zIndex(5)
-                // floating 🌐 websites button, drag it anywhere
-                SitesBubble().zIndex(6)
             }
 
             // "Dynamic Island": messages from the PC grow out of a black capsule at the top
@@ -249,6 +247,42 @@ struct ContentView: View {
         .sheet(isPresented: $showAppearance) {
             AppearanceSheet().environmentObject(conn)
         }
+        .background(Color.clear.sheet(isPresented: $showSearch) { SearchSheet().environmentObject(conn) })
+        .background(Color.clear.sheet(item: $homeSheet) { which in
+            switch which {
+            case .programs:
+                PanelSheet(title: "Programet") { done in LauncherView(onDone: done) }
+                    .environmentObject(conn)
+                    .onAppear { conn.requestLaunchers() }
+            case .folders:
+                PanelSheet(title: "Folders") { done in FoldersPanel(onDone: done) }
+                    .environmentObject(conn)
+                    .onAppear { conn.requestPaths() }
+            case .web:
+                SitesSheet().environmentObject(conn)
+            case .versions:
+                VersionsSheet().environmentObject(conn)
+            }
+        })
+        .background(Color.clear.fullScreenCover(isPresented: $showLibrary) { LibraryView().environmentObject(conn) })
+        .onDeckNav(.programs) { homeSheet = .programs }
+        .onDeckNav(.folders) { homeSheet = .folders }
+        .onDeckNav(.web) { homeSheet = .web }
+        .onDeckNav(.versions) { homeSheet = .versions }
+        .onDeckNav(.library) { showLibrary = true }
+        .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
+        // "open X" from the search, the guide, ...
+        .onDeckNav(.search) { showSearch = true }
+        .onDeckNav(.guide) { showGuide = true }
+        .onDeckNav(.appearance) { showAppearance = true }
+        .onDeckNav(.focus) { withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { focus = true } }
+        .onDeckNav(.jog) { tool = nil; showPanel = true }
+        .onReceive(NotificationCenter.default.publisher(for: DeckNav.toolName)) { n in
+            if let raw = n.object as? String, let t = Tool(rawValue: raw) {
+                focus = false
+                tool = t
+            }
+        }
         .sheet(isPresented: Binding(get: { conn.macro.state == "stopped" },
                                     set: { if !$0 && conn.macro.state == "stopped" { conn.macroCancel() } })) {
             if let profile = conn.activeProfile {
@@ -257,6 +291,14 @@ struct ContentView: View {
                                page: pi < profile.pages.count ? profile.pages[pi].name : "")
                     .environmentObject(conn)
             }
+        }
+    }
+
+    private func dockBadge(_ t: Tool) -> Color? {
+        switch t {
+        case .mixer: return conn.mixer?.mic?.muted == true ? Theme.bad : nil
+        case .time: return conn.timeSummary?.current != nil ? Theme.bad : nil
+        default: return nil
         }
     }
 
@@ -288,36 +330,6 @@ struct ContentView: View {
 
         return VStack(spacing: 10) {
             HStack(spacing: 8) {
-                if showStrip {
-                    StatusStrip(profile: profile)
-                } else {
-                    Text(profile.name)
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                    Spacer()
-                }
-                // ⏺ record a macro: do the work on the PC, ⏹ -> new button
-                Button {
-                    conn.macroStart()
-                } label: {
-                    Image(systemName: "record.circle")
-                        .font(.system(size: 16, weight: .bold))
-                        .frame(width: 38, height: 34)
-                        .background(Capsule().fill(Theme.raised))
-                        .foregroundColor(Color(red: 1, green: 0.35, blue: 0.35))
-                }
-                .disabled(!conn.connected || conn.macro.state == "recording")
-                .accessibilityLabel("Regjistro makro")
-                Button {
-                    withAnimation(.spring(response: 0.5, dampingFraction: 0.85)) { focus = true }
-                } label: {
-                    Image(systemName: "scope")
-                        .font(.system(size: 15, weight: .bold))
-                        .frame(width: 38, height: 34)
-                        .background(Capsule().fill(Theme.raised))
-                        .foregroundColor(.white)
-                }
-                .accessibilityLabel("Fokus")
                 if pages.count > 1 {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         Button {
@@ -334,9 +346,11 @@ struct ContentView: View {
                         }
                     }
                 }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, 16)
-            .padding(.top, 14)
+            .padding(.top, 12)
+            .frame(minHeight: 30)
 
             if pages.isEmpty {
                 Spacer()
@@ -628,6 +642,7 @@ private struct Sidebar: View {
     let openAppearance: () -> Void
     var compact = false
     var onToggle: (() -> Void)? = nil
+    @State private var expandedGroup: ToolGroup?
 
     var body: some View {
         if compact {
@@ -663,23 +678,7 @@ private struct Sidebar: View {
             }
 
             ScrollView(showsIndicators: false) {
-                VStack(spacing: 6) {
-                    ForEach(Tool.allCases, id: \.self) { t in
-                        Button {
-                            tool = (tool == t) ? nil : t
-                        } label: {
-                            Image(systemName: Symbols.valid(t.symbol) ?? "square.grid.2x2")
-                                .font(.system(size: 17, weight: .semibold))
-                                .frame(width: 48, height: 44)
-                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .fill(tool == t ? Theme.accent.opacity(0.9) : Theme.raised))
-                                .overlay(Circle().fill(badge(for: t) ?? Color.clear).frame(width: 8, height: 8).padding(4),
-                                         alignment: .topTrailing)
-                                .foregroundColor(.white)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
+                RailGroups(tool: $tool, expanded: $expandedGroup, openFull: { onToggle?() })
             }
 
             VStack(spacing: 8) {
@@ -688,6 +687,7 @@ private struct Sidebar: View {
                 }
                 SidebarIconButton(symbol: dimmed ? "sun.max.fill" : "moon.fill", active: dimmed, action: toggleDim)
                 SidebarIconButton(symbol: "paintbrush.fill", active: false, action: openAppearance)
+                SidebarIconButton(symbol: "lightbulb.fill", active: false) { DeckNav.guide.post() }
             }
             .padding(.bottom, 14)
         }
@@ -728,20 +728,9 @@ private struct Sidebar: View {
                 RenderingBadge(jobs: conn.renders.values.sorted { $0.name < $1.name })
             }
 
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5),
-                                GridItem(.flexible(), spacing: 5)], spacing: 5) {
-                ForEach(Tool.allCases, id: \.self) { t in
-                    toolTile(t, badge: badge(for: t))
-                }
+            ScrollView(showsIndicators: false) {
+                SidebarGroups(tool: $tool, expanded: $expandedGroup, badge: { badge(for: $0) })
             }
-
-            Spacer(minLength: 0)
-
-            Text("⬆ Profilet · ⬅ Programet · ➡ Folders")
-                .font(.system(size: 10))
-                .foregroundColor(Theme.textDim)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
 
             HStack(spacing: 8) {
                 SidebarIconButton(symbol: showPanel ? "sidebar.right" : "sidebar.squares.right", active: showPanel) {
@@ -749,6 +738,7 @@ private struct Sidebar: View {
                 }
                 SidebarIconButton(symbol: dimmed ? "sun.max.fill" : "moon.fill", active: dimmed, action: toggleDim)
                 SidebarIconButton(symbol: "paintbrush.fill", active: false, action: openAppearance)
+                SidebarIconButton(symbol: "lightbulb.fill", active: false) { DeckNav.guide.post() }
             }
             .padding(.bottom, 16)
         }
