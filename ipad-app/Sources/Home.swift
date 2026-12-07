@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Panels that slide up from the bottom (dock items, quick actions, library)
 
 enum HomeSheet: String, Identifiable {
-    case programs, folders, web, versions
+    case programs, folders, web, versions, cuts
     var id: String { rawValue }
 }
 
@@ -157,6 +157,8 @@ struct QuickActionsCard: View {
             return [
                 QuickAction(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                             tint: Color(red: 0.6, green: 0.5, blue: 1)) { DeckNav.versions.post() },
+                QuickAction(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                            tint: Color(red: 1, green: 0.45, blue: 0.35)) { DeckNav.cuts.post() },
                 QuickAction(id: "export", symbol: "paperplane.fill", title: "Eksporto",
                             tint: Theme.ok) { DeckNav.open(.premiere) },
                 QuickAction(id: "yt", symbol: "play.rectangle.fill", title: "Ngarko në YouTube",
@@ -404,6 +406,8 @@ struct LibraryView: View {
         case .edit:
             out.insert(Entry(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                              text: "4 numra telefoni = 4 render-a", isNew: true) { DeckNav.versions.post() }, at: 1)
+            out.insert(Entry(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                             text: "“1;31-1;45 hjeke” → hiqet nga të gjitha track-et", isNew: true) { DeckNav.cuts.post() }, at: 2)
             out.append(Entry(id: "macro", symbol: "record.circle", title: "Regjistro makro",
                              text: "Veprimet në PC → një buton", isNew: true) { conn.macroStart() })
             out.append(Entry(id: "focus", symbol: "scope", title: "Fokus",

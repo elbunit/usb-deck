@@ -51,6 +51,7 @@ enum Tool: String, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var conn: Connection
+    @EnvironmentObject var pp: PremiereModel
     @State private var pageByProfile: [String: Int] = [:]
     @State private var showPanel = true
     @State private var panelTab = 0           // 0 = Jog, 1 = Ease
@@ -269,6 +270,8 @@ struct ContentView: View {
                 SitesSheet().environmentObject(conn)
             case .versions:
                 VersionsSheet().environmentObject(conn)
+            case .cuts:
+                CutsSheet().environmentObject(conn).environmentObject(pp)
             }
         })
         .background(Color.clear.fullScreenCover(isPresented: $showLibrary) { LibraryView().environmentObject(conn) })
@@ -276,6 +279,7 @@ struct ContentView: View {
         .onDeckNav(.folders) { homeSheet = .folders }
         .onDeckNav(.web) { homeSheet = .web }
         .onDeckNav(.versions) { homeSheet = .versions }
+        .onDeckNav(.cuts) { homeSheet = .cuts }
         .onDeckNav(.library) { showLibrary = true }
         .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
         // "open X" from the search, the guide, ...

@@ -165,7 +165,7 @@ final class ToolPrefs: ObservableObject {
 // MARK: - Navigation from anywhere (search, guide, handles)
 
 enum DeckNav: String {
-    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions
+    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions, cuts
 
     static let name = Notification.Name("usbdeck.nav")
     static let toolName = Notification.Name("usbdeck.navTool")
@@ -491,6 +491,9 @@ struct GuideItem: Identifiable {
         GuideItem(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                   text: "E njëjta video në disa render-a, secili me tekst tjetër (p.sh. 4 numra telefoni).",
                   section: "Montazh", isNew: true) { DeckNav.versions.post() },
+        GuideItem(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                  text: "Ngjit “1;31-1;45 hjeke / 3;02-3;47 hjeke” dhe Premiere i heq nga të gjitha track-et.",
+                  section: "Montazh", isNew: true) { DeckNav.cuts.post() },
         GuideItem(id: "macro", symbol: "record.circle", title: "Makro ⏺",
                   text: "Regjistro disa veprime në PC dhe bëji një buton. Butoni ⏺ sipër faqeve.",
                   section: "Montazh", isNew: true) { },
