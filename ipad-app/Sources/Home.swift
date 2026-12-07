@@ -58,6 +58,8 @@ struct TopBar: View {
                 .foregroundColor(Theme.accent)
                 .padding(.horizontal, 12).frame(height: 34)
                 .background(Capsule().fill(Theme.accent.opacity(0.15)))
+                .contentShape(Capsule())
+                .onTapGesture { DeckNav.lamp.post() }         // tap = the render lamp
             }
 
             PCAudioControls()
@@ -424,6 +426,8 @@ struct LibraryView: View {
             out.append(Entry(id: "focus", symbol: "scope", title: "Fokus",
                              text: "Vetëm 6 butonat më të përdorur", isNew: true) { DeckNav.focus.post() })
         case .share:
+            out.insert(Entry(id: "lamp", symbol: "lightbulb.fill", title: "Llamba e render-it",
+                             text: "Ekrani mbushet me ngjyrë gjatë render-it", isNew: true) { DeckNav.lamp.post() }, at: 0)
             out.insert(Entry(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
                              text: "Skedarët e zgjedhur → YouTube ose WeTransfer", isNew: true) { DeckNav.explorer.post() }, at: 0)
             out.insert(Entry(id: "yt", symbol: "play.rectangle.fill", title: "YouTube + Teams",

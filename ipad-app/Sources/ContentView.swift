@@ -62,6 +62,8 @@ struct ContentView: View {
     @State private var dimmed = false
     @State private var savedBrightness: CGFloat = 0.8
     @State private var resting = false
+    @State private var lampOn = false               // the "render lamp" (whole screen fills with colour)
+    @AppStorage("usbdeck.renderLamp.auto") private var lampAuto = true
     @State private var ytDraft: UploadDraft?
     @State private var shareJob: YTEvent?
     @State private var sharedLink: String?
@@ -89,9 +91,14 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             AmbientBackground(profileColor: Color(hex: conn.activeProfile?.color, fallback: Theme.accent))
                 .onReceive(restTimer) { _ in
-                    guard restMinutes > 0, !resting, conn.renderDone == nil, !screenFull else { return }
+                    guard restMinutes > 0, !resting, !lampOn, conn.renderDone == nil, !screenFull else { return }
                     if Date().timeIntervalSince(lastTouch) > Double(restMinutes) * 60 {
-                        withAnimation(.easeIn(duration: 0.6)) { resting = true }
+                        // rendering? the iPad becomes the render lamp instead of the clock
+                        if lampAuto && !conn.renders.isEmpty {
+                            withAnimation(.easeIn(duration: 0.8)) { lampOn = true }
+                        } else {
+                            withAnimation(.easeIn(duration: 0.6)) { resting = true }
+                        }
                     }
                 }
                 .onChange(of: conn.connected) { on in
@@ -99,6 +106,13 @@ struct ContentView: View {
                 }
                 .onChange(of: conn.renderDone?.id) { _ in
                     if conn.renderDone != nil { resting = false; lastTouch = Date() }
+                }
+                .onChange(of: conn.renders.count) { n in
+                    // the clock screen is on and a render starts: switch to the lamp
+                    if n > 0 && resting && lampAuto {
+                        resting = false
+                        withAnimation(.easeIn(duration: 0.8)) { lampOn = true }
+                    }
                 }
                 .onChange(of: conn.ytJob) { job in
                     // the link comes as soon as the upload starts: offer Teams right away
@@ -236,14 +250,25 @@ struct ContentView: View {
                     .zIndex(11)
             }
 
-            if resting {
-                ScreenSaver(onWake: { fromSleep in
-                    withAnimation(.easeOut(duration: 0.25)) { resting = false }
-                    lastTouch = Date()
-                    if fromSleep { runBoot() } else { bootToken += 1 }   // buttons come back in a wave
-                })
-                .transition(.opacity)
-                .zIndex(9)
+            Group {
+                if lampOn {
+                    RenderLamp(onClose: {
+                        withAnimation(.easeOut(duration: 0.3)) { lampOn = false }
+                        lastTouch = Date()
+                    })
+                    .transition(.opacity)
+                    .zIndex(12)
+                }
+
+                if resting {
+                    ScreenSaver(onWake: { fromSleep in
+                        withAnimation(.easeOut(duration: 0.25)) { resting = false }
+                        lastTouch = Date()
+                        if fromSleep { runBoot() } else { bootToken += 1 }   // buttons come back in a wave
+                    })
+                    .transition(.opacity)
+                    .zIndex(9)
+                }
             }
 
             if let done = conn.renderDone, done.state == "failed" {
@@ -303,6 +328,7 @@ struct ContentView: View {
         .onDeckNav(.versions) { homeSheet = .versions }
         .onDeckNav(.cuts) { homeSheet = .cuts }
         .onDeckNav(.explorer) { homeSheet = .explorer }
+        .onDeckNav(.lamp) { withAnimation(.easeIn(duration: 0.5)) { lampOn = true } }
         .onDeckNav(.library) { showLibrary = true }
         .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
         // "open X" from the search, the guide, ...
