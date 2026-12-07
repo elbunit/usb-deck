@@ -639,6 +639,8 @@ final class Connection: ObservableObject {
         send(["type": "wt_send", "files": files, "mode": rules ? "rules" : "emails", "emails": emails])
     }
     func wtStop() { send(["type": "wt_stop"]) }
+    func wtAuto(_ on: Bool) { send(["type": "wt_auto_set", "on": on]) }
+    func wtInfoRequest() { send(["type": "wt_info_request"]) }
     func teamsSend(_ emails: [String], link: String, title: String, message: String) {
         send(["type": "teams_send", "emails": emails, "link": link, "title": title, "message": message])
     }

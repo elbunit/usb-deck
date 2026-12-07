@@ -37,6 +37,14 @@ struct WTInfo: Decodable, Equatable {
     let rules: [WTRule]
     let shortcuts: [WTShortcut]
     let history: [String]
+    var auto: Bool? = nil
+}
+
+/// One file to send (a finished render) – opens the same sheet without reading File Explorer.
+struct SendFile: Identifiable {
+    let path: String
+    let name: String
+    var id: String { path }
 }
 
 struct WTStatus: Decodable, Equatable {
@@ -67,6 +75,7 @@ private func sizeText(_ b: Int64?) -> String {
 
 struct ExplorerSendSheet: View {
     @EnvironmentObject var conn: Connection
+    var preset: SendFile? = nil                   // a finished render: no File Explorer, straight to WeTransfer
     @Environment(\.presentationMode) private var presentation
     @State private var target = 0                 // 0 = YouTube, 1 = WeTransfer
     @State private var off: Set<String> = []      // files switched off
@@ -95,12 +104,14 @@ struct ExplorerSendSheet: View {
                     if target == 0 { youTubeSections } else { weTransferSections }
                 }
             }
-            .navigationTitle("Dërgo nga Explorer")
+            .navigationTitle(preset == nil ? "Dërgo nga Explorer" : "Dorëzo render-in")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Mbyll") { close() } }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { conn.explorerGet() } label: { Image(systemName: "arrow.clockwise") }
+                    if preset == nil {
+                        Button { conn.explorerGet() } label: { Image(systemName: "arrow.clockwise") }
+                    }
                 }
             }
         }
@@ -108,7 +119,16 @@ struct ExplorerSendSheet: View {
         .preferredColorScheme(.dark)
         .onAppear {
             visibility = conn.ytVisibility
-            conn.explorerGet()
+            if let p = preset {
+                let video = ["mp4", "mov", "mxf", "m4v"].contains((p.path as NSString).pathExtension.lowercased())
+                conn.explorerSel = ExplorerSelection(folder: (p.path as NSString).deletingLastPathComponent,
+                                                     files: [ExplorerFile(path: p.path, name: p.name, size: nil, video: video)],
+                                                     error: nil)
+                conn.wtInfoRequest()
+                DispatchQueue.main.async { target = 1 }
+            } else {
+                conn.explorerGet()
+            }
         }
         .onChange(of: conn.explorerSel) { sel in
             off = []
@@ -229,6 +249,10 @@ struct ExplorerSendSheet: View {
                 }
             }
             if !byRules { recipientSections(info) }
+            Section(footer: Text("Kur mbaron një render yti (.mp4/.mov) dhe emri përputhet me një rregull, p.sh. …_1 → ktv, MediaSender ia dërgon vetë, pa prekje. Renderat pa rregull të pyesin si zakonisht.")) {
+                Toggle("Dorëzo vetë pas render-it", isOn: Binding(get: { info.auto ?? false },
+                                                                  set: { conn.wtAuto($0) }))
+            }
             Section(footer: Text(info.browser == "chrome"
                                  ? "Kujdes: programi yt e mbyll Chrome-in dhe e hap vetë për WeTransfer."
                                  : "MediaSender dërgon në sfond me \((info.browser ?? "brave").capitalized)-in (\(((info.app_dir ?? "") as NSString).lastPathComponent)). Pastaj skedarët shkojnë te “✓ Dërguar”.")) {

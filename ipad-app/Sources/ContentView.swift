@@ -51,6 +51,7 @@ enum Tool: String, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var conn: Connection
+    @State private var wtFile: SendFile?          // a render to send with WeTransfer (choose recipients)
     @EnvironmentObject var pp: PremiereModel
     @State private var pageByProfile: [String: Int] = [:]
     @State private var showPanel = true
@@ -215,6 +216,10 @@ struct ContentView: View {
                     .sheet(item: $conn.ytLinks) { batch in
                         ShareLinksSheet(batch: batch) { conn.ytLinks = nil }.environmentObject(conn)
                     }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $wtFile) { f in
+                        ExplorerSendSheet(preset: f).environmentObject(conn)
+                    }
             }
 
             // WeTransfer running: small card bottom-left (above the YouTube one)
@@ -257,7 +262,8 @@ struct ContentView: View {
                                       withAnimation { conn.renderDone = nil }
                                   },
                                   onClose: { withAnimation { conn.renderDone = nil } },
-                                  onYouTube: youTubeAction(for: done))
+                                  onYouTube: youTubeAction(for: done),
+                                  onWeTransfer: weTransferAction(for: done))
                     .transition(.opacity)
                     .zIndex(10)
             }
@@ -341,6 +347,19 @@ struct ContentView: View {
     }
 
     /// "Upload to YouTube" button on the render screen - only for video files.
+    /// "Dorëzo": the file has a rule → send it right away; otherwise choose the recipients.
+    private func weTransferAction(for done: RenderEvent) -> (() -> Void)? {
+        guard !done.path.isEmpty else { return nil }
+        return {
+            if done.wt_rule != nil {
+                conn.wtSend([done.path], rules: true, emails: [])
+            } else {
+                wtFile = SendFile(path: done.path, name: done.name)
+            }
+            withAnimation { conn.renderDone = nil }
+        }
+    }
+
     private func youTubeAction(for done: RenderEvent) -> (() -> Void)? {
         guard isVideoPath(done.path) else { return nil }
         return {

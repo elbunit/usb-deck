@@ -123,9 +123,13 @@ struct RenderEvent: Decodable, Equatable, Identifiable {
     let speed: String?
     let reason: String?
     let source: String?
+    // "Dorëzo": the WeTransfer rule this file falls under (MediaSender), and whether it went automatically
+    var wt_rule: String? = nil
+    var wt_auto: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case state, path, name, folder, size, duration, finished, percent, eta, written, elapsed, speed, reason, source
+        case wt_rule, wt_auto
     }
 }
 
