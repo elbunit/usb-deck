@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Panels that slide up from the bottom (dock items, quick actions, library)
 
 enum HomeSheet: String, Identifiable {
-    case programs, folders, web, versions, cuts
+    case programs, folders, web, versions, cuts, explorer
     var id: String { rawValue }
 }
 
@@ -161,8 +161,8 @@ struct QuickActionsCard: View {
                             tint: Color(red: 1, green: 0.45, blue: 0.35)) { DeckNav.cuts.post() },
                 QuickAction(id: "export", symbol: "paperplane.fill", title: "Eksporto",
                             tint: Theme.ok) { DeckNav.open(.premiere) },
-                QuickAction(id: "yt", symbol: "play.rectangle.fill", title: "Ngarko në YouTube",
-                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.open(.downloads) },
+                QuickAction(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.explorer.post() },
                 QuickAction(id: "marker", symbol: "mappin.circle.fill", title: "Marker",
                             tint: Color(red: 1, green: 0.8, blue: 0.2)) {
                     conn.send(["type": "ppro_marker", "name": "", "comment": "", "color": 0])
@@ -188,6 +188,8 @@ struct QuickActionsCard: View {
                             tint: Color(red: 0.6, green: 0.45, blue: 1)) { DeckNav.programs.post() },
                 QuickAction(id: "web", symbol: "globe", title: "Web",
                             tint: Color(red: 0.3, green: 0.7, blue: 1)) { DeckNav.web.post() },
+                QuickAction(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.explorer.post() },
                 QuickAction(id: "dl", symbol: "arrow.down.circle.fill", title: "Shkarkimet",
                             tint: Theme.ok) { DeckNav.open(.downloads) },
                 macro, focus,
@@ -300,17 +302,25 @@ struct DockBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                dockButton(item)
-                    .contextMenu {
-                        Text("Ndërro “\(item.title)” me…")
-                        ForEach(DockItem.everything.filter { !items.contains($0) }, id: \.key) { other in
-                            Button { replace(i, with: other) } label: {
-                                Label(other.title, systemImage: Symbols.valid(other.symbol) ?? "circle")
+            // the dock never gets wider than the screen: when it's full (e.g. music playing on a smaller
+            // iPad) these buttons scroll sideways instead of the whole bar being cut on both sides
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                        dockButton(item)
+                            .contextMenu {
+                                Text("Ndërro “\(item.title)” me…")
+                                ForEach(DockItem.everything.filter { !items.contains($0) }, id: \.key) { other in
+                                    Button { replace(i, with: other) } label: {
+                                        Label(other.title, systemImage: Symbols.valid(other.symbol) ?? "circle")
+                                    }
+                                }
                             }
-                        }
                     }
+                }
             }
+            .frame(maxWidth: CGFloat(items.count) * 78)
+            .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 46).padding(.horizontal, 4)
             fixedButton("square.grid.3x3.fill", "Të gjitha", Color.white.opacity(0.14)) { DeckNav.library.post() }
             fixedButton("paintbrush.fill", "Pamja", Color.white.opacity(0.14)) { DeckNav.appearance.post() }
@@ -321,6 +331,7 @@ struct DockBar: View {
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(red: 0.11, green: 0.11, blue: 0.17).opacity(0.95)))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
         .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+        .padding(.horizontal, 12)
         .padding(.bottom, 10)
     }
 
@@ -413,6 +424,8 @@ struct LibraryView: View {
             out.append(Entry(id: "focus", symbol: "scope", title: "Fokus",
                              text: "Vetëm 6 butonat më të përdorur", isNew: true) { DeckNav.focus.post() })
         case .share:
+            out.insert(Entry(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                             text: "Skedarët e zgjedhur → YouTube ose WeTransfer", isNew: true) { DeckNav.explorer.post() }, at: 0)
             out.insert(Entry(id: "yt", symbol: "play.rectangle.fill", title: "YouTube + Teams",
                              text: "Ngarko videon, dërgo linkun", isNew: true) { DeckNav.open(.downloads) }, at: 0)
             out.append(Entry(id: "web", symbol: "globe", title: "Web", text: "Faqet e tua në Chrome",

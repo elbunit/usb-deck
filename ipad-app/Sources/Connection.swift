@@ -43,6 +43,10 @@ final class Connection: ObservableObject {
     @Published var ambientColors: [String] = []          // strongest colours of the video on the PC
     @Published var buttonIcons: [String: UIImage] = [:]  // own pictures for buttons (from the editor)
     @Published var ytJob: YTEvent?
+    @Published var ytLinks: YTLinks?                            // several videos uploaded: all links
+    @Published var explorerSel: ExplorerSelection?             // files selected in File Explorer
+    @Published var wtInfo: WTInfo?                             // your WeTransfer program: rules, contacts
+    @Published var wtStatus: WTStatus?
     @Published var ytLoggedIn = false
     @Published var ytVisibility = "unlisted"
     @Published var contacts: [Contact] = []
@@ -357,6 +361,19 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "explorer_selection":
+            guard let msg = try? decoder.decode(ExplorerSelection.self, from: body) else { return }
+            DispatchQueue.main.async { self.explorerSel = msg }
+        case "wt_info":
+            guard let msg = try? decoder.decode(WTInfo.self, from: body) else { return }
+            DispatchQueue.main.async { self.wtInfo = msg }
+        case "wt_status":
+            guard let msg = try? decoder.decode(WTStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.wtStatus = msg }
+        case "yt_links":
+            guard var msg = try? decoder.decode(YTLinks.self, from: body) else { return }
+            msg.at = Date()
+            DispatchQueue.main.async { self.ytLinks = msg }
         case "youtube":
             guard let ev = try? decoder.decode(YTEvent.self, from: body) else { return }
             DispatchQueue.main.async { self.ytJob = ev }
@@ -610,6 +627,18 @@ final class Connection: ObservableObject {
     func ytUpload(_ path: String, title: String, visibility: String) {
         send(["type": "yt_upload", "path": path, "title": title, "visibility": visibility])
     }
+    func explorerGet() {
+        explorerSel = nil
+        send(["type": "explorer_get"])
+    }
+    func ytBatch(_ items: [(path: String, title: String)], visibility: String) {
+        send(["type": "yt_batch", "visibility": visibility,
+              "items": items.map { ["path": $0.path, "title": $0.title] }])
+    }
+    func wtSend(_ files: [String], rules: Bool, emails: [String]) {
+        send(["type": "wt_send", "files": files, "mode": rules ? "rules" : "emails", "emails": emails])
+    }
+    func wtStop() { send(["type": "wt_stop"]) }
     func teamsSend(_ emails: [String], link: String, title: String, message: String) {
         send(["type": "teams_send", "emails": emails, "link": link, "title": title, "message": message])
     }

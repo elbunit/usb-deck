@@ -102,7 +102,7 @@ struct ContentView: View {
                 .onChange(of: conn.ytJob) { job in
                     // the link comes as soon as the upload starts: offer Teams right away
                     // (once per video; "done" only opens it if the link came late)
-                    guard let job = job, job.state == "link" || job.state == "done",
+                    guard let job = job, (job.batch ?? 1) <= 1, job.state == "link" || job.state == "done",
                           let link = job.link, !link.isEmpty, sharedLink != link else { return }
                     sharedLink = link
                     resting = false
@@ -206,10 +206,24 @@ struct ContentView: View {
                     .allowsHitTesting(false)
                     .zIndex(7)
             }
-            Color.clear.frame(width: 0, height: 0)
-                .sheet(item: $shareJob) { job in
-                    ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
-                }
+            Group {
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $shareJob) { job in
+                        ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
+                    }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $conn.ytLinks) { batch in
+                        ShareLinksSheet(batch: batch) { conn.ytLinks = nil }.environmentObject(conn)
+                    }
+            }
+
+            // WeTransfer running: small card bottom-left (above the YouTube one)
+            if let wt = conn.wtStatus {
+                WeTransferCard(status: wt) { conn.wtStatus = nil }
+                    .padding(.leading, 20).padding(.bottom, 200)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+                    .zIndex(7)
+            }
 
             if showBoot {
                 BootOverlay()
@@ -272,6 +286,8 @@ struct ContentView: View {
                 VersionsSheet().environmentObject(conn)
             case .cuts:
                 CutsSheet().environmentObject(conn).environmentObject(pp)
+            case .explorer:
+                ExplorerSendSheet().environmentObject(conn)
             }
         })
         .background(Color.clear.fullScreenCover(isPresented: $showLibrary) { LibraryView().environmentObject(conn) })
@@ -280,6 +296,7 @@ struct ContentView: View {
         .onDeckNav(.web) { homeSheet = .web }
         .onDeckNav(.versions) { homeSheet = .versions }
         .onDeckNav(.cuts) { homeSheet = .cuts }
+        .onDeckNav(.explorer) { homeSheet = .explorer }
         .onDeckNav(.library) { showLibrary = true }
         .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
         // "open X" from the search, the guide, ...

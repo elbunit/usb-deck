@@ -219,6 +219,8 @@ struct YTEvent: Decodable, Equatable {
     let link: String?
     let title: String?
     let reason: String?
+    var batch: Int? = nil      // several videos from File Explorer: how many in total
+    var index: Int? = nil      // ... and which one this is (1-based)
 }
 
 struct Contact: Decodable, Hashable, Identifiable {

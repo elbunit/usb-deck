@@ -86,7 +86,7 @@ struct YouTubeProgressCard: View {
             Image(systemName: "play.rectangle.fill").foregroundColor(.red).font(.system(size: 20))
             VStack(alignment: .leading, spacing: 4) {
                 Text(label).font(.system(size: 12, weight: .bold))
-                Text(job.title ?? job.name).font(.system(size: 11)).foregroundColor(Theme.textDim).lineLimit(1)
+                Text(((job.batch ?? 1) > 1 ? "\(job.index ?? 1)/\(job.batch ?? 1) · " : "") + (job.title ?? job.name)).font(.system(size: 11)).foregroundColor(Theme.textDim).lineLimit(1)
                 RenderBar(percent: job.state == "uploading" ? Double(job.percent ?? 0) : nil, height: 5)
                     .frame(width: 200)
             }
@@ -129,8 +129,9 @@ struct ShareLinkSheet: View {
                     HStack {
                         Text(job.link ?? "").font(.system(size: 14, design: .monospaced)).lineLimit(1)
                         Spacer()
-                        Button(copied ? "U kopjua" : "Kopjo") {
+                        Button(copied ? "U kopjua (PC + iPad)" : "Kopjo") {
                             UIPasteboard.general.string = job.link
+                            conn.copyToPC(job.link ?? "")      // ready for Ctrl+V on the PC
                             copied = true
                         }
                     }
