@@ -62,6 +62,7 @@ struct ContentView: View {
     @State private var resting = false
     @State private var ytDraft: UploadDraft?
     @State private var shareJob: YTEvent?
+    @State private var sharedLink: String?
     @State private var lastTouch = Date()
     @AppStorage("usbdeck.restMinutes") private var restMinutes = 5
     private let restTimer = Timer.publish(every: 15, on: .main, in: .common).autoconnect()
@@ -98,7 +99,13 @@ struct ContentView: View {
                     if conn.renderDone != nil { resting = false; lastTouch = Date() }
                 }
                 .onChange(of: conn.ytJob) { job in
-                    if let job = job, job.state == "done" { resting = false; shareJob = job }
+                    // the link comes as soon as the upload starts: offer Teams right away
+                    // (once per video; "done" only opens it if the link came late)
+                    guard let job = job, job.state == "link" || job.state == "done",
+                          let link = job.link, !link.isEmpty, sharedLink != link else { return }
+                    sharedLink = link
+                    resting = false
+                    shareJob = job
                 }
                 .sheet(item: $ytDraft) { d in
                     YouTubeUploadSheet(draft: d) { ytDraft = nil }.environmentObject(conn)
@@ -191,9 +198,9 @@ struct ContentView: View {
             .ignoresSafeArea(edges: .top)
 
             // YouTube upload running: small card bottom-left
-            if let job = conn.ytJob, ["preparing", "opening", "uploading"].contains(job.state) {
+            if let job = conn.ytJob, ["preparing", "opening", "uploading", "link"].contains(job.state) {
                 YouTubeProgressCard(job: job)
-                    .padding(.leading, 210).padding(.bottom, 90)
+                    .padding(.leading, 20).padding(.bottom, 120)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
                     .allowsHitTesting(false)
                     .zIndex(7)

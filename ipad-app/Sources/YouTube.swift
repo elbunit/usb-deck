@@ -124,7 +124,8 @@ struct ShareLinkSheet: View {
     var body: some View {
         NavigationView {
             Form {
-                Section(header: Text("U ngarkua në YouTube ✓")) {
+                Section(header: Text(job.state == "done" ? "U ngarkua në YouTube ✓"
+                                                       : "Linku është gati – ngarkimi vazhdon në sfond")) {
                     HStack {
                         Text(job.link ?? "").font(.system(size: 14, design: .monospaced)).lineLimit(1)
                         Spacer()
