@@ -13,6 +13,8 @@ struct RenderDoneOverlay: View {
     let onClose: () -> Void
     var onYouTube: (() -> Void)? = nil
     var onWeTransfer: (() -> Void)? = nil
+    var qc: QCReport? = nil
+    var onShowQC: (() -> Void)? = nil
 
     @State private var flash = 1.0
     @State private var badgeIn = false
@@ -30,12 +32,15 @@ struct RenderDoneOverlay: View {
     private let title = Array("RENDER-I PËRFUNDOI")
 
     init(event: RenderEvent, onReveal: @escaping () -> Void, onClose: @escaping () -> Void,
-         onYouTube: (() -> Void)? = nil, onWeTransfer: (() -> Void)? = nil) {
+         onYouTube: (() -> Void)? = nil, onWeTransfer: (() -> Void)? = nil,
+         qc: QCReport? = nil, onShowQC: (() -> Void)? = nil) {
         self.event = event
         self.onReveal = onReveal
         self.onClose = onClose
         self.onYouTube = onYouTube
         self.onWeTransfer = onWeTransfer
+        self.qc = qc
+        self.onShowQC = onShowQC
     }
 
     var body: some View {
@@ -62,6 +67,21 @@ struct RenderDoneOverlay: View {
                 }
                 .opacity(detailsIn ? 1 : 0)
                 .offset(y: detailsIn ? 0 : 24)
+
+                if let q = qc {
+                    Button { onShowQC?() } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: q.all_ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                            Text(q.all_ok ? "QC: Gati për dorëzim" : "QC: Kujdes — shiko çështjet")
+                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).opacity(0.7)
+                        }
+                        .font(.system(size: 16, weight: .bold))
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(Capsule().fill((q.all_ok ? Theme.ok : Theme.bad).opacity(0.9)))
+                        .foregroundColor(.white)
+                    }
+                    .opacity(detailsIn ? 1 : 0)
+                }
 
                 // sent by itself (automatic delivery is on)
                 if event.wt_auto == true, let rule = event.wt_rule {

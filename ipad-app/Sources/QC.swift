@@ -13,8 +13,10 @@ struct QCReport: Decodable, Identifiable, Equatable {
     let name: String
     let all_ok: Bool
     let checks: [QCCheck]
+    let auto: Bool?
+    let project: String?
     let id = UUID()
-    enum CodingKeys: String, CodingKey { case name, all_ok, checks }
+    enum CodingKeys: String, CodingKey { case name, all_ok, checks, auto, project }
 }
 
 // MARK: - Sheet
@@ -41,6 +43,15 @@ struct QCSheet: View {
                         }
                         .padding(.vertical, 2)
                     }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                if let p = report.project, !p.isEmpty {
+                    Text("📁 Projekti: \(p)")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Theme.textDim)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 20).padding(.top, 8)
                 }
             }
             .navigationTitle(report.name)

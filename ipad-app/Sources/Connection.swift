@@ -52,6 +52,7 @@ final class Connection: ObservableObject {
     @Published var pngProjects: PngProjectsMessage?            // editor › 🔢 Numrat PNG
     @Published var pngStatus: PngStatus?
     @Published var qcResult: QCReport?
+    @Published var renderQC: QCReport?
     @Published var ytLoggedIn = false
     @Published var ytVisibility = "unlisted"
     @Published var contacts: [Contact] = []
@@ -383,7 +384,9 @@ final class Connection: ObservableObject {
             }
         case "qc":
             guard let msg = try? decoder.decode(QCReport.self, from: body) else { return }
-            DispatchQueue.main.async { self.qcResult = msg }
+            DispatchQueue.main.async {
+                if msg.auto == true { self.renderQC = msg } else { self.qcResult = msg }
+            }
         case "pngjob":
             guard let msg = try? decoder.decode(PngStatus.self, from: body) else { return }
             DispatchQueue.main.async { self.pngStatus = msg }
@@ -513,6 +516,7 @@ final class Connection: ObservableObject {
                     self.renders[ev.path] = ev
                 case "done", "failed":
                     self.renders.removeValue(forKey: ev.path)
+                    self.renderQC = ev.qc    // QC comes together with the finish event (nil if none)
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { self.renderDone = ev }
                 default:
                     self.renders.removeValue(forKey: ev.path)

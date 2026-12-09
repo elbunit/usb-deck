@@ -300,11 +300,13 @@ struct ContentView: View {
                 RenderDoneOverlay(event: done,
                                   onReveal: {
                                       conn.reveal(done.path)
-                                      withAnimation { conn.renderDone = nil }
+                                      withAnimation { conn.renderDone = nil; conn.renderQC = nil }
                                   },
-                                  onClose: { withAnimation { conn.renderDone = nil } },
+                                  onClose: { withAnimation { conn.renderDone = nil; conn.renderQC = nil } },
                                   onYouTube: youTubeAction(for: done),
-                                  onWeTransfer: weTransferAction(for: done))
+                                  onWeTransfer: weTransferAction(for: done),
+                                  qc: conn.renderQC,
+                                  onShowQC: { if let q = conn.renderQC { conn.qcResult = q } })
                     .transition(.opacity)
                     .zIndex(10)
             }
