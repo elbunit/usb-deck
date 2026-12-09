@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Panels that slide up from the bottom (dock items, quick actions, library)
 
 enum HomeSheet: String, Identifiable {
-    case programs, folders, web, versions, cuts, explorer
+    case programs, folders, web, versions, cuts, explorer, savedProjects, png
     var id: String { rawValue }
 }
 
@@ -157,6 +157,8 @@ struct QuickActionsCard: View {
         switch activeAppKey(conn) {
         case "pr":
             return [
+                QuickAction(id: "png", symbol: "number.square.fill", title: "Numrat PNG → render",
+                            tint: Color(red: 0.3, green: 0.75, blue: 1)) { DeckNav.png.post() },
                 QuickAction(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                             tint: Color(red: 0.6, green: 0.5, blue: 1)) { DeckNav.versions.post() },
                 QuickAction(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
@@ -426,6 +428,10 @@ struct LibraryView: View {
             out.append(Entry(id: "focus", symbol: "scope", title: "Fokus",
                              text: "Vetëm 6 butonat më të përdorur", isNew: true) { DeckNav.focus.post() })
         case .share:
+            out.insert(Entry(id: "png", symbol: "number.square.fill", title: "Numrat PNG",
+                             text: "Ndërro PNG-në, render për çdo numër, pastaj WeTransfer", isNew: true) { DeckNav.png.post() }, at: 0)
+            out.insert(Entry(id: "savedProjects", symbol: "folder.badge.gearshape", title: "Projektet",
+                             text: "Numrat → një render për secilin → WeTransfer / YouTube", isNew: true) { DeckNav.savedProjects.post() }, at: 0)
             out.insert(Entry(id: "lamp", symbol: "lightbulb.fill", title: "Llamba e render-it",
                              text: "Ekrani mbushet me ngjyrë gjatë render-it", isNew: true) { DeckNav.lamp.post() }, at: 0)
             out.insert(Entry(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",

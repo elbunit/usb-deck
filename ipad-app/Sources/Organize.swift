@@ -165,7 +165,7 @@ final class ToolPrefs: ObservableObject {
 // MARK: - Navigation from anywhere (search, guide, handles)
 
 enum DeckNav: String {
-    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions, cuts, explorer, lamp
+    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions, cuts, explorer, lamp, savedProjects, png
 
     static let name = Notification.Name("usbdeck.nav")
     static let toolName = Notification.Name("usbdeck.navTool")
@@ -488,6 +488,9 @@ struct GuideItem: Identifiable {
         GuideItem(id: "jog", symbol: "dial.medium.fill", title: "Rrota",
                   text: "Kuadër pas kuadri, zoom, dhe në After Effects: Scale, Rotation, Opacity, Pozicion.",
                   section: "Montazh", isNew: false) { DeckNav.jog.post() },
+        GuideItem(id: "savedProjects", symbol: "folder.badge.gearshape", title: "Projektet: numrat → render",
+                  text: "Projekt i ruajtur: ndrysho numrin te nest-i, render 1 version për numër, pastaj WeTransfer/YouTube – tani ose me orar. Edhe nga telefoni.",
+                  section: "Dërgo", isNew: true) { DeckNav.savedProjects.post() },
         GuideItem(id: "lamp", symbol: "lightbulb.fill", title: "Llamba e render-it",
                   text: "Gjatë render-it ekrani mbushet me ngjyrë nga poshtë lart – e sheh nga larg. Jeshil = gati, e kuqe = dështoi. Prek “Render %” lart, ose ndizet vetë kur iPad-i pushon.",
                   section: "Dërgo", isNew: true) { DeckNav.lamp.post() },

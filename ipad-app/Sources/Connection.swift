@@ -47,6 +47,11 @@ final class Connection: ObservableObject {
     @Published var explorerSel: ExplorerSelection?             // files selected in File Explorer
     @Published var wtInfo: WTInfo?                             // your WeTransfer program: rules, contacts
     @Published var wtStatus: WTStatus?
+    @Published var savedProjects: SavedProjectsMessage?        // editor › 🗂 Projektet (numbers → versions)
+    @Published var pjob: PJobStatus?
+    @Published var pngProjects: PngProjectsMessage?            // editor › 🔢 Numrat PNG
+    @Published var pngStatus: PngStatus?
+    @Published var qcResult: QCReport?
     @Published var ytLoggedIn = false
     @Published var ytVisibility = "unlisted"
     @Published var contacts: [Contact] = []
@@ -361,6 +366,27 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "saved_projects":
+            guard let msg = try? decoder.decode(SavedProjectsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.savedProjects = msg
+                if let st = msg.status, st.state != nil, self.pjob == nil { self.pjob = st }
+            }
+        case "pjob":
+            guard let msg = try? decoder.decode(PJobStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.pjob = msg }
+        case "png_projects":
+            guard let msg = try? decoder.decode(PngProjectsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.pngProjects = msg
+                if let st = msg.status, st.state != nil, self.pngStatus == nil { self.pngStatus = st }
+            }
+        case "qc":
+            guard let msg = try? decoder.decode(QCReport.self, from: body) else { return }
+            DispatchQueue.main.async { self.qcResult = msg }
+        case "pngjob":
+            guard let msg = try? decoder.decode(PngStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.pngStatus = msg }
         case "explorer_selection":
             guard let msg = try? decoder.decode(ExplorerSelection.self, from: body) else { return }
             DispatchQueue.main.async { self.explorerSel = msg }
@@ -639,6 +665,18 @@ final class Connection: ObservableObject {
         send(["type": "wt_send", "files": files, "mode": rules ? "rules" : "emails", "emails": emails])
     }
     func wtStop() { send(["type": "wt_stop"]) }
+    func pjobList() { send(["type": "pjob_list"]) }
+    func pjobStop() { send(["type": "pjob_stop"]) }
+    func pngList() { send(["type": "png_list"]) }
+    func pngStop() { send(["type": "png_stop"]) }
+    func pngStart(_ pid: String, name: String) { send(["type": "png_start", "pid": pid, "name": name]) }
+    func pngDeliver(_ mode: String, shortcut: String = "") {
+        send(["type": "png_deliver", "mode": mode, "shortcut": shortcut])
+    }
+    func pjobStart(_ pid: String, numbers: [String], mode: String, shortcut: String, at: Double) {
+        send(["type": "pjob_start", "pid": pid, "numbers": numbers.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
+              "mode": mode, "shortcut": shortcut, "at": at])
+    }
     func wtAuto(_ on: Bool) { send(["type": "wt_auto_set", "on": on]) }
     func wtInfoRequest() { send(["type": "wt_info_request"]) }
     func teamsSend(_ emails: [String], link: String, title: String, message: String) {

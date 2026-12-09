@@ -234,15 +234,31 @@ struct ContentView: View {
                     .sheet(item: $wtFile) { f in
                         ExplorerSendSheet(preset: f).environmentObject(conn)
                     }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(isPresented: Binding(get: { conn.pngStatus?.ready ?? false },
+                                                set: { if !$0 { conn.pngStatus = nil } })) {
+                        if let st = conn.pngStatus { PngDeliverSheet(status: st) { conn.pngStatus = nil }.environmentObject(conn) }
+                    }
+                    .sheet(item: $conn.qcResult) { report in
+                        QCSheet(report: report) { conn.qcResult = nil }
+                    }
             }
 
-            // WeTransfer running: small card bottom-left (above the YouTube one)
-            if let wt = conn.wtStatus {
-                WeTransferCard(status: wt) { conn.wtStatus = nil }
-                    .padding(.leading, 20).padding(.bottom, 200)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-                    .zIndex(7)
+            // WeTransfer / saved project running: small cards bottom-left (above the YouTube one)
+            VStack(alignment: .leading, spacing: 10) {
+                if let pg = conn.pngStatus, pg.state != nil, pg.state != "ready" {
+                    PngCard(status: pg)
+                }
+                if let pj = conn.pjob, pj.state != nil {
+                    PJobCard(status: pj)
+                }
+                if let wt = conn.wtStatus {
+                    WeTransferCard(status: wt) { conn.wtStatus = nil }
+                }
             }
+            .padding(.leading, 20).padding(.bottom, 200)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .zIndex(7)
 
             if showBoot {
                 BootOverlay()
@@ -319,6 +335,10 @@ struct ContentView: View {
                 CutsSheet().environmentObject(conn).environmentObject(pp)
             case .explorer:
                 ExplorerSendSheet().environmentObject(conn)
+            case .savedProjects:
+                ProjectsSheet().environmentObject(conn)
+            case .png:
+                PngSheet().environmentObject(conn)
             }
         })
         .background(Color.clear.fullScreenCover(isPresented: $showLibrary) { LibraryView().environmentObject(conn) })
@@ -328,6 +348,8 @@ struct ContentView: View {
         .onDeckNav(.versions) { homeSheet = .versions }
         .onDeckNav(.cuts) { homeSheet = .cuts }
         .onDeckNav(.explorer) { homeSheet = .explorer }
+        .onDeckNav(.savedProjects) { homeSheet = .savedProjects }
+        .onDeckNav(.png) { homeSheet = .png }
         .onDeckNav(.lamp) { withAnimation(.easeIn(duration: 0.5)) { lampOn = true } }
         .onDeckNav(.library) { showLibrary = true }
         .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
