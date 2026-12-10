@@ -384,7 +384,8 @@ final class Connection: ObservableObject {
                 if let st = msg.status, st.state != nil, self.pngStatus == nil { self.pngStatus = st }
             }
         case "lock":
-            let locked = (try? decoder.decode([String: Bool].self, from: body))?["locked"] ?? false
+            struct LockMsg: Decodable { let locked: Bool }
+            let locked = (try? decoder.decode(LockMsg.self, from: body))?.locked ?? false
             DispatchQueue.main.async { withAnimation { self.pcLocked = locked } }
         case "qc":
             guard let msg = try? decoder.decode(QCReport.self, from: body) else { return }
