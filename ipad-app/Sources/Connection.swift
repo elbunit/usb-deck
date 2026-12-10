@@ -14,6 +14,7 @@ final class Connection: ObservableObject {
     static let port: UInt16 = 2345
 
     @Published var connected = false
+    @Published var pcLocked = false
     @Published var config: DeckConfig?
     @Published var activeProfileID: String?
     @Published var activeAppName: String?
@@ -382,6 +383,9 @@ final class Connection: ObservableObject {
                 self.pngProjects = msg
                 if let st = msg.status, st.state != nil, self.pngStatus == nil { self.pngStatus = st }
             }
+        case "lock":
+            let locked = (try? decoder.decode([String: Bool].self, from: body))?["locked"] ?? false
+            DispatchQueue.main.async { withAnimation { self.pcLocked = locked } }
         case "qc":
             guard let msg = try? decoder.decode(QCReport.self, from: body) else { return }
             DispatchQueue.main.async {

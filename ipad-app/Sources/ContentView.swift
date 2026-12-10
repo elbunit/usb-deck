@@ -310,6 +310,10 @@ struct ContentView: View {
                     .transition(.opacity)
                     .zIndex(10)
             }
+
+            if conn.pcLocked {
+                PCLockedOverlay().zIndex(50)
+            }
         }
         // a new theme rebuilds the screen so every colour follows it
         .id(themeRaw + brandHex)
