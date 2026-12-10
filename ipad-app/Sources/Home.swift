@@ -727,13 +727,9 @@ struct DockPlayer: View {
                         .frame(width: 46, height: 46)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.95, green: 0.3, blue: 0.4)))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(np.title.isEmpty ? (np.app.isEmpty ? "Muzika" : np.app) : np.title)
-                                .font(.system(size: 13, weight: .bold)).lineLimit(1)
-                            Text(np.artist.isEmpty ? np.app : np.artist)
-                                .font(.system(size: 11)).foregroundColor(Theme.textDim).lineLimit(1)
-                        }
-                        .frame(width: 120, alignment: .leading)
+                        Text("Music")
+                            .font(.system(size: 13, weight: .bold)).lineLimit(1)
+                            .frame(width: 90, alignment: .leading)
                     }
                 }
                 .buttonStyle(.plain)

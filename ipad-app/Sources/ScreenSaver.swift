@@ -55,7 +55,7 @@ struct ScreenSaver: View {
 
                 HStack(spacing: 18) {
                     if np.active && !np.app.isEmpty {
-                        Label(np.playing ? "\(np.app) po luan" : "\(np.app) në pauzë",
+                        Label(np.playing ? "Music po luan" : "Music në pauzë",
                               systemImage: np.playing ? "music.note" : "pause.fill")
                     }
                     Label(conn.connected ? "PC i lidhur" : "PC pa lidhje",
