@@ -123,9 +123,14 @@ struct RenderEvent: Decodable, Equatable, Identifiable {
     let speed: String?
     let reason: String?
     let source: String?
+    // "Dorëzo": the WeTransfer rule this file falls under (MediaSender), and whether it went automatically
+    var wt_rule: String? = nil
+    var wt_auto: Bool? = nil
+    var qc: QCReport? = nil
 
     enum CodingKeys: String, CodingKey {
         case state, path, name, folder, size, duration, finished, percent, eta, written, elapsed, speed, reason, source
+        case wt_rule, wt_auto, qc
     }
 }
 
@@ -219,6 +224,8 @@ struct YTEvent: Decodable, Equatable {
     let link: String?
     let title: String?
     let reason: String?
+    var batch: Int? = nil      // several videos from File Explorer: how many in total
+    var index: Int? = nil      // ... and which one this is (1-based)
 }
 
 struct Contact: Decodable, Hashable, Identifiable {

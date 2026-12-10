@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - Panels that slide up from the bottom (dock items, quick actions, library)
 
 enum HomeSheet: String, Identifiable {
-    case programs, folders, web, versions
+    case programs, folders, web, versions, cuts, explorer, savedProjects, png
     var id: String { rawValue }
 }
 
@@ -58,6 +58,8 @@ struct TopBar: View {
                 .foregroundColor(Theme.accent)
                 .padding(.horizontal, 12).frame(height: 34)
                 .background(Capsule().fill(Theme.accent.opacity(0.15)))
+                .contentShape(Capsule())
+                .onTapGesture { DeckNav.lamp.post() }         // tap = the render lamp
             }
 
             PCAudioControls()
@@ -155,12 +157,16 @@ struct QuickActionsCard: View {
         switch activeAppKey(conn) {
         case "pr":
             return [
+                QuickAction(id: "png", symbol: "number.square.fill", title: "Numrat PNG → render",
+                            tint: Color(red: 0.3, green: 0.75, blue: 1)) { DeckNav.png.post() },
                 QuickAction(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                             tint: Color(red: 0.6, green: 0.5, blue: 1)) { DeckNav.versions.post() },
+                QuickAction(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                            tint: Color(red: 1, green: 0.45, blue: 0.35)) { DeckNav.cuts.post() },
                 QuickAction(id: "export", symbol: "paperplane.fill", title: "Eksporto",
                             tint: Theme.ok) { DeckNav.open(.premiere) },
-                QuickAction(id: "yt", symbol: "play.rectangle.fill", title: "Ngarko në YouTube",
-                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.open(.downloads) },
+                QuickAction(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.explorer.post() },
                 QuickAction(id: "marker", symbol: "mappin.circle.fill", title: "Marker",
                             tint: Color(red: 1, green: 0.8, blue: 0.2)) {
                     conn.send(["type": "ppro_marker", "name": "", "comment": "", "color": 0])
@@ -186,6 +192,8 @@ struct QuickActionsCard: View {
                             tint: Color(red: 0.6, green: 0.45, blue: 1)) { DeckNav.programs.post() },
                 QuickAction(id: "web", symbol: "globe", title: "Web",
                             tint: Color(red: 0.3, green: 0.7, blue: 1)) { DeckNav.web.post() },
+                QuickAction(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                            tint: Color(red: 1, green: 0.25, blue: 0.25)) { DeckNav.explorer.post() },
                 QuickAction(id: "dl", symbol: "arrow.down.circle.fill", title: "Shkarkimet",
                             tint: Theme.ok) { DeckNav.open(.downloads) },
                 macro, focus,
@@ -298,17 +306,25 @@ struct DockBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                dockButton(item)
-                    .contextMenu {
-                        Text("Ndërro “\(item.title)” me…")
-                        ForEach(DockItem.everything.filter { !items.contains($0) }, id: \.key) { other in
-                            Button { replace(i, with: other) } label: {
-                                Label(other.title, systemImage: Symbols.valid(other.symbol) ?? "circle")
+            // the dock never gets wider than the screen: when it's full (e.g. music playing on a smaller
+            // iPad) these buttons scroll sideways instead of the whole bar being cut on both sides
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                        dockButton(item)
+                            .contextMenu {
+                                Text("Ndërro “\(item.title)” me…")
+                                ForEach(DockItem.everything.filter { !items.contains($0) }, id: \.key) { other in
+                                    Button { replace(i, with: other) } label: {
+                                        Label(other.title, systemImage: Symbols.valid(other.symbol) ?? "circle")
+                                    }
+                                }
                             }
-                        }
                     }
+                }
             }
+            .frame(maxWidth: CGFloat(items.count) * 78)
+            .fixedSize(horizontal: false, vertical: true)
             Rectangle().fill(Color.white.opacity(0.12)).frame(width: 1, height: 46).padding(.horizontal, 4)
             fixedButton("square.grid.3x3.fill", "Të gjitha", Color.white.opacity(0.14)) { DeckNav.library.post() }
             fixedButton("paintbrush.fill", "Pamja", Color.white.opacity(0.14)) { DeckNav.appearance.post() }
@@ -319,6 +335,7 @@ struct DockBar: View {
         .background(RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color(red: 0.11, green: 0.11, blue: 0.17).opacity(0.95)))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Color.white.opacity(0.09)))
         .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+        .padding(.horizontal, 12)
         .padding(.bottom, 10)
     }
 
@@ -404,11 +421,21 @@ struct LibraryView: View {
         case .edit:
             out.insert(Entry(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                              text: "4 numra telefoni = 4 render-a", isNew: true) { DeckNav.versions.post() }, at: 1)
+            out.insert(Entry(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                             text: "“1;31-1;45 hjeke” → hiqet nga të gjitha track-et", isNew: true) { DeckNav.cuts.post() }, at: 2)
             out.append(Entry(id: "macro", symbol: "record.circle", title: "Regjistro makro",
                              text: "Veprimet në PC → një buton", isNew: true) { conn.macroStart() })
             out.append(Entry(id: "focus", symbol: "scope", title: "Fokus",
                              text: "Vetëm 6 butonat më të përdorur", isNew: true) { DeckNav.focus.post() })
         case .share:
+            out.insert(Entry(id: "png", symbol: "number.square.fill", title: "Numrat PNG",
+                             text: "Ndërro PNG-në, render për çdo numër, pastaj WeTransfer", isNew: true) { DeckNav.png.post() }, at: 0)
+            out.insert(Entry(id: "savedProjects", symbol: "folder.badge.gearshape", title: "Projektet",
+                             text: "Numrat → një render për secilin → WeTransfer / YouTube", isNew: true) { DeckNav.savedProjects.post() }, at: 0)
+            out.insert(Entry(id: "lamp", symbol: "lightbulb.fill", title: "Llamba e render-it",
+                             text: "Ekrani mbushet me ngjyrë gjatë render-it", isNew: true) { DeckNav.lamp.post() }, at: 0)
+            out.insert(Entry(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                             text: "Skedarët e zgjedhur → YouTube ose WeTransfer", isNew: true) { DeckNav.explorer.post() }, at: 0)
             out.insert(Entry(id: "yt", symbol: "play.rectangle.fill", title: "YouTube + Teams",
                              text: "Ngarko videon, dërgo linkun", isNew: true) { DeckNav.open(.downloads) }, at: 0)
             out.append(Entry(id: "web", symbol: "globe", title: "Web", text: "Faqet e tua në Chrome",
@@ -700,13 +727,9 @@ struct DockPlayer: View {
                         .frame(width: 46, height: 46)
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(red: 0.95, green: 0.3, blue: 0.4)))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(np.title.isEmpty ? (np.app.isEmpty ? "Muzika" : np.app) : np.title)
-                                .font(.system(size: 13, weight: .bold)).lineLimit(1)
-                            Text(np.artist.isEmpty ? np.app : np.artist)
-                                .font(.system(size: 11)).foregroundColor(Theme.textDim).lineLimit(1)
-                        }
-                        .frame(width: 120, alignment: .leading)
+                        Text("Music")
+                            .font(.system(size: 13, weight: .bold)).lineLimit(1)
+                            .frame(width: 90, alignment: .leading)
                     }
                 }
                 .buttonStyle(.plain)

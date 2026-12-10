@@ -51,6 +51,8 @@ enum Tool: String, CaseIterable {
 
 struct ContentView: View {
     @EnvironmentObject var conn: Connection
+    @State private var wtFile: SendFile?          // a render to send with WeTransfer (choose recipients)
+    @EnvironmentObject var pp: PremiereModel
     @State private var pageByProfile: [String: Int] = [:]
     @State private var showPanel = true
     @State private var panelTab = 0           // 0 = Jog, 1 = Ease
@@ -60,6 +62,8 @@ struct ContentView: View {
     @State private var dimmed = false
     @State private var savedBrightness: CGFloat = 0.8
     @State private var resting = false
+    @State private var lampOn = false               // the "render lamp" (whole screen fills with colour)
+    @AppStorage("usbdeck.renderLamp.auto") private var lampAuto = true
     @State private var ytDraft: UploadDraft?
     @State private var shareJob: YTEvent?
     @State private var sharedLink: String?
@@ -87,9 +91,14 @@ struct ContentView: View {
         ZStack(alignment: .bottom) {
             AmbientBackground(profileColor: Color(hex: conn.activeProfile?.color, fallback: Theme.accent))
                 .onReceive(restTimer) { _ in
-                    guard restMinutes > 0, !resting, conn.renderDone == nil, !screenFull else { return }
+                    guard restMinutes > 0, !resting, !lampOn, conn.renderDone == nil, !screenFull else { return }
                     if Date().timeIntervalSince(lastTouch) > Double(restMinutes) * 60 {
-                        withAnimation(.easeIn(duration: 0.6)) { resting = true }
+                        // rendering? the iPad becomes the render lamp instead of the clock
+                        if lampAuto && !conn.renders.isEmpty {
+                            withAnimation(.easeIn(duration: 0.8)) { lampOn = true }
+                        } else {
+                            withAnimation(.easeIn(duration: 0.6)) { resting = true }
+                        }
                     }
                 }
                 .onChange(of: conn.connected) { on in
@@ -98,10 +107,17 @@ struct ContentView: View {
                 .onChange(of: conn.renderDone?.id) { _ in
                     if conn.renderDone != nil { resting = false; lastTouch = Date() }
                 }
+                .onChange(of: conn.renders.count) { n in
+                    // the clock screen is on and a render starts: switch to the lamp
+                    if n > 0 && resting && lampAuto {
+                        resting = false
+                        withAnimation(.easeIn(duration: 0.8)) { lampOn = true }
+                    }
+                }
                 .onChange(of: conn.ytJob) { job in
                     // the link comes as soon as the upload starts: offer Teams right away
                     // (once per video; "done" only opens it if the link came late)
-                    guard let job = job, job.state == "link" || job.state == "done",
+                    guard let job = job, (job.batch ?? 1) <= 1, job.state == "link" || job.state == "done",
                           let link = job.link, !link.isEmpty, sharedLink != link else { return }
                     sharedLink = link
                     resting = false
@@ -205,10 +221,44 @@ struct ContentView: View {
                     .allowsHitTesting(false)
                     .zIndex(7)
             }
-            Color.clear.frame(width: 0, height: 0)
-                .sheet(item: $shareJob) { job in
-                    ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
+            Group {
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $shareJob) { job in
+                        ShareLinkSheet(job: job) { shareJob = nil }.environmentObject(conn)
+                    }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $conn.ytLinks) { batch in
+                        ShareLinksSheet(batch: batch) { conn.ytLinks = nil }.environmentObject(conn)
+                    }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(item: $wtFile) { f in
+                        ExplorerSendSheet(preset: f).environmentObject(conn)
+                    }
+                Color.clear.frame(width: 0, height: 0)
+                    .sheet(isPresented: Binding(get: { conn.pngStatus?.ready ?? false },
+                                                set: { if !$0 { conn.pngStatus = nil } })) {
+                        if let st = conn.pngStatus { PngDeliverSheet(status: st) { conn.pngStatus = nil }.environmentObject(conn) }
+                    }
+                    .sheet(item: $conn.qcResult) { report in
+                        QCSheet(report: report) { conn.qcResult = nil }
+                    }
+            }
+
+            // WeTransfer / saved project running: small cards bottom-left (above the YouTube one)
+            VStack(alignment: .leading, spacing: 10) {
+                if let pg = conn.pngStatus, pg.state != nil, pg.state != "ready" {
+                    PngCard(status: pg)
                 }
+                if let pj = conn.pjob, pj.state != nil {
+                    PJobCard(status: pj)
+                }
+                if let wt = conn.wtStatus {
+                    WeTransferCard(status: wt) { conn.wtStatus = nil }
+                }
+            }
+            .padding(.leading, 20).padding(.bottom, 200)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            .zIndex(7)
 
             if showBoot {
                 BootOverlay()
@@ -216,14 +266,25 @@ struct ContentView: View {
                     .zIndex(11)
             }
 
-            if resting {
-                ScreenSaver(onWake: { fromSleep in
-                    withAnimation(.easeOut(duration: 0.25)) { resting = false }
-                    lastTouch = Date()
-                    if fromSleep { runBoot() } else { bootToken += 1 }   // buttons come back in a wave
-                })
-                .transition(.opacity)
-                .zIndex(9)
+            Group {
+                if lampOn {
+                    RenderLamp(onClose: {
+                        withAnimation(.easeOut(duration: 0.3)) { lampOn = false }
+                        lastTouch = Date()
+                    })
+                    .transition(.opacity)
+                    .zIndex(12)
+                }
+
+                if resting {
+                    ScreenSaver(onWake: { fromSleep in
+                        withAnimation(.easeOut(duration: 0.25)) { resting = false }
+                        lastTouch = Date()
+                        if fromSleep { runBoot() } else { bootToken += 1 }   // buttons come back in a wave
+                    })
+                    .transition(.opacity)
+                    .zIndex(9)
+                }
             }
 
             if let done = conn.renderDone, done.state == "failed" {
@@ -239,12 +300,19 @@ struct ContentView: View {
                 RenderDoneOverlay(event: done,
                                   onReveal: {
                                       conn.reveal(done.path)
-                                      withAnimation { conn.renderDone = nil }
+                                      withAnimation { conn.renderDone = nil; conn.renderQC = nil }
                                   },
-                                  onClose: { withAnimation { conn.renderDone = nil } },
-                                  onYouTube: youTubeAction(for: done))
+                                  onClose: { withAnimation { conn.renderDone = nil; conn.renderQC = nil } },
+                                  onYouTube: youTubeAction(for: done),
+                                  onWeTransfer: weTransferAction(for: done),
+                                  qc: conn.renderQC,
+                                  onShowQC: { if let q = conn.renderQC { conn.qcResult = q } })
                     .transition(.opacity)
                     .zIndex(10)
+            }
+
+            if conn.pcLocked {
+                PCLockedOverlay().zIndex(50)
             }
         }
         // a new theme rebuilds the screen so every colour follows it
@@ -269,6 +337,14 @@ struct ContentView: View {
                 SitesSheet().environmentObject(conn)
             case .versions:
                 VersionsSheet().environmentObject(conn)
+            case .cuts:
+                CutsSheet().environmentObject(conn).environmentObject(pp)
+            case .explorer:
+                ExplorerSendSheet().environmentObject(conn)
+            case .savedProjects:
+                ProjectsSheet().environmentObject(conn)
+            case .png:
+                PngSheet().environmentObject(conn)
             }
         })
         .background(Color.clear.fullScreenCover(isPresented: $showLibrary) { LibraryView().environmentObject(conn) })
@@ -276,6 +352,11 @@ struct ContentView: View {
         .onDeckNav(.folders) { homeSheet = .folders }
         .onDeckNav(.web) { homeSheet = .web }
         .onDeckNav(.versions) { homeSheet = .versions }
+        .onDeckNav(.cuts) { homeSheet = .cuts }
+        .onDeckNav(.explorer) { homeSheet = .explorer }
+        .onDeckNav(.savedProjects) { homeSheet = .savedProjects }
+        .onDeckNav(.png) { homeSheet = .png }
+        .onDeckNav(.lamp) { withAnimation(.easeIn(duration: 0.5)) { lampOn = true } }
         .onDeckNav(.library) { showLibrary = true }
         .background(Color.clear.sheet(isPresented: $showGuide) { GuideSheet() })
         // "open X" from the search, the guide, ...
@@ -320,6 +401,19 @@ struct ContentView: View {
     }
 
     /// "Upload to YouTube" button on the render screen - only for video files.
+    /// "Dorëzo": the file has a rule → send it right away; otherwise choose the recipients.
+    private func weTransferAction(for done: RenderEvent) -> (() -> Void)? {
+        guard !done.path.isEmpty else { return nil }
+        return {
+            if done.wt_rule != nil {
+                conn.wtSend([done.path], rules: true, emails: [])
+            } else {
+                wtFile = SendFile(path: done.path, name: done.name)
+            }
+            withAnimation { conn.renderDone = nil }
+        }
+    }
+
     private func youTubeAction(for done: RenderEvent) -> (() -> Void)? {
         guard isVideoPath(done.path) else { return nil }
         return {

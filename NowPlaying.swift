@@ -36,14 +36,8 @@ final class NowPlaying: ObservableObject {
         source = m.source
         sources = m.sources ?? []
         if let p = m.position { setPosition(p) }
-        if let id = m.cover_id, id != coverID {
-            coverID = id
-            if let b64 = m.cover, let data = Data(base64Encoded: b64) {
-                cover = UIImage(data: data)
-            } else {
-                cover = nil
-            }
-        }
+        // Privacy: don't show the artwork/photo coming from YouTube etc. — keep a generic icon.
+        cover = nil
     }
 
     func applyPosition(_ m: MediaPosMessage) {
@@ -156,8 +150,8 @@ struct MusicView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                // Only the source is shown (YouTube, Spotify…), never the song title.
-                Text(np.app.isEmpty ? "Media" : np.app)
+                // Just "Music" — no source name, no song title, no artwork.
+                Text("Music")
                     .font(.system(size: 34, weight: .heavy))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)

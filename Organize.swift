@@ -165,7 +165,7 @@ final class ToolPrefs: ObservableObject {
 // MARK: - Navigation from anywhere (search, guide, handles)
 
 enum DeckNav: String {
-    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions
+    case profiles, programs, folders, focus, appearance, guide, search, jog, web, library, versions, cuts, explorer, lamp, savedProjects, png
 
     static let name = Notification.Name("usbdeck.nav")
     static let toolName = Notification.Name("usbdeck.navTool")
@@ -488,9 +488,21 @@ struct GuideItem: Identifiable {
         GuideItem(id: "jog", symbol: "dial.medium.fill", title: "Rrota",
                   text: "Kuadër pas kuadri, zoom, dhe në After Effects: Scale, Rotation, Opacity, Pozicion.",
                   section: "Montazh", isNew: false) { DeckNav.jog.post() },
+        GuideItem(id: "savedProjects", symbol: "folder.badge.gearshape", title: "Projektet: numrat → render",
+                  text: "Projekt i ruajtur: ndrysho numrin te nest-i, render 1 version për numër, pastaj WeTransfer/YouTube – tani ose me orar. Edhe nga telefoni.",
+                  section: "Dërgo", isNew: true) { DeckNav.savedProjects.post() },
+        GuideItem(id: "lamp", symbol: "lightbulb.fill", title: "Llamba e render-it",
+                  text: "Gjatë render-it ekrani mbushet me ngjyrë nga poshtë lart – e sheh nga larg. Jeshil = gati, e kuqe = dështoi. Prek “Render %” lart, ose ndizet vetë kur iPad-i pushon.",
+                  section: "Dërgo", isNew: true) { DeckNav.lamp.post() },
+        GuideItem(id: "explorer", symbol: "square.and.arrow.up.on.square.fill", title: "Dërgo nga Explorer",
+                  text: "Zgjidh videot në File Explorer, pastaj një prekje: YouTube (linku në Teams ose kopjo) ose WeTransfer.",
+                  section: "Dërgo", isNew: true) { DeckNav.explorer.post() },
         GuideItem(id: "versions", symbol: "square.stack.3d.down.right.fill", title: "Versione me tekst",
                   text: "E njëjta video në disa render-a, secili me tekst tjetër (p.sh. 4 numra telefoni).",
                   section: "Montazh", isNew: true) { DeckNav.versions.post() },
+        GuideItem(id: "cuts", symbol: "scissors", title: "Hiq pjesë nga komenti",
+                  text: "Ngjit “1;31-1;45 hjeke / 3;02-3;47 hjeke” dhe Premiere i heq nga të gjitha track-et.",
+                  section: "Montazh", isNew: true) { DeckNav.cuts.post() },
         GuideItem(id: "macro", symbol: "record.circle", title: "Makro ⏺",
                   text: "Regjistro disa veprime në PC dhe bëji një buton. Butoni ⏺ sipër faqeve.",
                   section: "Montazh", isNew: true) { },

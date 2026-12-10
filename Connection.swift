@@ -14,6 +14,7 @@ final class Connection: ObservableObject {
     static let port: UInt16 = 2345
 
     @Published var connected = false
+    @Published var pcLocked = false
     @Published var config: DeckConfig?
     @Published var activeProfileID: String?
     @Published var activeAppName: String?
@@ -38,10 +39,21 @@ final class Connection: ObservableObject {
     @Published var acks: [String: ButtonAck] = [:]
     @Published var macro = MacroState()
     @Published var versionsTargets: VersionsTargetsMessage?    // text layers in Premiere (versions)
-    @Published var versionsStatus: VersionsStatus?                  // macro recorder (⏺ / ⏹)
+    @Published var versionsStatus: VersionsStatus?
+    @Published var cutsResult: CutsResult?                     // "remove parts from a comment" done                  // macro recorder (⏺ / ⏹)
     @Published var ambientColors: [String] = []          // strongest colours of the video on the PC
     @Published var buttonIcons: [String: UIImage] = [:]  // own pictures for buttons (from the editor)
     @Published var ytJob: YTEvent?
+    @Published var ytLinks: YTLinks?                            // several videos uploaded: all links
+    @Published var explorerSel: ExplorerSelection?             // files selected in File Explorer
+    @Published var wtInfo: WTInfo?                             // your WeTransfer program: rules, contacts
+    @Published var wtStatus: WTStatus?
+    @Published var savedProjects: SavedProjectsMessage?        // editor › 🗂 Projektet (numbers → versions)
+    @Published var pjob: PJobStatus?
+    @Published var pngProjects: PngProjectsMessage?            // editor › 🔢 Numrat PNG
+    @Published var pngStatus: PngStatus?
+    @Published var qcResult: QCReport?
+    @Published var renderQC: QCReport?
     @Published var ytLoggedIn = false
     @Published var ytVisibility = "unlisted"
     @Published var contacts: [Contact] = []
@@ -256,6 +268,9 @@ final class Connection: ObservableObject {
                     self.activeProfileID = id
                 }
             }
+        case "cuts_result":
+            guard let msg = try? decoder.decode(CutsResult.self, from: body) else { return }
+            DispatchQueue.main.async { self.cutsResult = msg }
         case "versions_targets":
             guard let msg = try? decoder.decode(VersionsTargetsMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.versionsTargets = msg }
@@ -353,6 +368,46 @@ final class Connection: ObservableObject {
                 self.screen?.sources = msg.items
                 if let c = msg.current { self.screen?.current = c }
             }
+        case "saved_projects":
+            guard let msg = try? decoder.decode(SavedProjectsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.savedProjects = msg
+                if let st = msg.status, st.state != nil, self.pjob == nil { self.pjob = st }
+            }
+        case "pjob":
+            guard let msg = try? decoder.decode(PJobStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.pjob = msg }
+        case "png_projects":
+            guard let msg = try? decoder.decode(PngProjectsMessage.self, from: body) else { return }
+            DispatchQueue.main.async {
+                self.pngProjects = msg
+                if let st = msg.status, st.state != nil, self.pngStatus == nil { self.pngStatus = st }
+            }
+        case "lock":
+            struct LockMsg: Decodable { let locked: Bool }
+            let locked = (try? decoder.decode(LockMsg.self, from: body))?.locked ?? false
+            DispatchQueue.main.async { withAnimation { self.pcLocked = locked } }
+        case "qc":
+            guard let msg = try? decoder.decode(QCReport.self, from: body) else { return }
+            DispatchQueue.main.async {
+                if msg.auto == true { self.renderQC = msg } else { self.qcResult = msg }
+            }
+        case "pngjob":
+            guard let msg = try? decoder.decode(PngStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.pngStatus = msg }
+        case "explorer_selection":
+            guard let msg = try? decoder.decode(ExplorerSelection.self, from: body) else { return }
+            DispatchQueue.main.async { self.explorerSel = msg }
+        case "wt_info":
+            guard let msg = try? decoder.decode(WTInfo.self, from: body) else { return }
+            DispatchQueue.main.async { self.wtInfo = msg }
+        case "wt_status":
+            guard let msg = try? decoder.decode(WTStatus.self, from: body) else { return }
+            DispatchQueue.main.async { self.wtStatus = msg }
+        case "yt_links":
+            guard var msg = try? decoder.decode(YTLinks.self, from: body) else { return }
+            msg.at = Date()
+            DispatchQueue.main.async { self.ytLinks = msg }
         case "youtube":
             guard let ev = try? decoder.decode(YTEvent.self, from: body) else { return }
             DispatchQueue.main.async { self.ytJob = ev }
@@ -466,6 +521,7 @@ final class Connection: ObservableObject {
                     self.renders[ev.path] = ev
                 case "done", "failed":
                     self.renders.removeValue(forKey: ev.path)
+                    self.renderQC = ev.qc    // QC comes together with the finish event (nil if none)
                     withAnimation(.spring(response: 0.45, dampingFraction: 0.8)) { self.renderDone = ev }
                 default:
                     self.renders.removeValue(forKey: ev.path)
@@ -606,6 +662,32 @@ final class Connection: ObservableObject {
     func ytUpload(_ path: String, title: String, visibility: String) {
         send(["type": "yt_upload", "path": path, "title": title, "visibility": visibility])
     }
+    func explorerGet() {
+        explorerSel = nil
+        send(["type": "explorer_get"])
+    }
+    func ytBatch(_ items: [(path: String, title: String)], visibility: String) {
+        send(["type": "yt_batch", "visibility": visibility,
+              "items": items.map { ["path": $0.path, "title": $0.title] }])
+    }
+    func wtSend(_ files: [String], rules: Bool, emails: [String]) {
+        send(["type": "wt_send", "files": files, "mode": rules ? "rules" : "emails", "emails": emails])
+    }
+    func wtStop() { send(["type": "wt_stop"]) }
+    func pjobList() { send(["type": "pjob_list"]) }
+    func pjobStop() { send(["type": "pjob_stop"]) }
+    func pngList() { send(["type": "png_list"]) }
+    func pngStop() { send(["type": "png_stop"]) }
+    func pngStart(_ pid: String, name: String) { send(["type": "png_start", "pid": pid, "name": name]) }
+    func pngDeliver(_ mode: String, shortcut: String = "") {
+        send(["type": "png_deliver", "mode": mode, "shortcut": shortcut])
+    }
+    func pjobStart(_ pid: String, numbers: [String], mode: String, shortcut: String, at: Double) {
+        send(["type": "pjob_start", "pid": pid, "numbers": numbers.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty },
+              "mode": mode, "shortcut": shortcut, "at": at])
+    }
+    func wtAuto(_ on: Bool) { send(["type": "wt_auto_set", "on": on]) }
+    func wtInfoRequest() { send(["type": "wt_info_request"]) }
     func teamsSend(_ emails: [String], link: String, title: String, message: String) {
         send(["type": "teams_send", "emails": emails, "link": link, "title": title, "message": message])
     }
