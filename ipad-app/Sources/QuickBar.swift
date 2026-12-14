@@ -7,6 +7,7 @@ struct QuickBar: View {
     @EnvironmentObject var np: NowPlaying
     let openMusic: () -> Void
     @State private var flash = false
+    @State private var showControl = false
 
     init(openMusic: @escaping () -> Void = {}) {
         self.openMusic = openMusic
@@ -58,6 +59,18 @@ struct QuickBar: View {
             // Now playing
             MiniPlayer(onOpen: openMusic)
 
+            // PC control panel (one-tap agent actions)
+            Button {
+                showControl = true
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 17, weight: .bold))
+                    .frame(width: 46, height: 40)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(Theme.raised))
+            }
+            .disabled(!conn.connected)
+            .opacity(conn.connected ? 1 : 0.5)
+
             // Screenshot
             Button {
                 conn.screenshot()
@@ -86,6 +99,7 @@ struct QuickBar: View {
         .background(Theme.panel)
         .overlay(Rectangle().fill(Theme.stroke).frame(height: 1), alignment: .top)
         .overlay(Color.white.opacity(flash ? 0.5 : 0).allowsHitTesting(false))
+        .sheet(isPresented: $showControl) { ControlPanel().environmentObject(conn) }
     }
 
     private var speakerSymbol: String {

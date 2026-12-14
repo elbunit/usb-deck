@@ -311,6 +311,9 @@ final class Connection: ObservableObject {
         case "toast":
             guard let msg = try? decoder.decode(ToastMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.showToast(msg.text) }
+        case "agent_result":
+            guard let msg = try? decoder.decode(AgentResultMessage.self, from: body) else { return }
+            if let t = msg.text, !t.isEmpty { DispatchQueue.main.async { self.showToast(t) } }
         case "ppro_state":
             guard let msg = try? decoder.decode(PproStateMessage.self, from: body) else { return }
             DispatchQueue.main.async { self.premiere?.apply(msg) }
@@ -674,6 +677,8 @@ final class Connection: ObservableObject {
         send(["type": "wt_send", "files": files, "mode": rules ? "rules" : "emails", "emails": emails])
     }
     func wtStop() { send(["type": "wt_stop"]) }
+    /// One-tap agent action from the control panel (lock, monitors off, clear cache, audio, focus…).
+    func agentCmd(_ cmd: [String: Any]) { send(["type": "agent_cmd", "cmd": cmd]) }
     func pjobList() { send(["type": "pjob_list"]) }
     func pjobStop() { send(["type": "pjob_stop"]) }
     func pngList() { send(["type": "png_list"]) }

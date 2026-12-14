@@ -52,6 +52,7 @@ enum Tool: String, CaseIterable {
 struct ContentView: View {
     @EnvironmentObject var conn: Connection
     @State private var wtFile: SendFile?          // a render to send with WeTransfer (choose recipients)
+    @State private var stationFile: SendFile?     // a render to send from the one-tap station pad
     @EnvironmentObject var pp: PremiereModel
     @State private var pageByProfile: [String: Int] = [:]
     @State private var showPanel = true
@@ -234,6 +235,9 @@ struct ContentView: View {
                     .sheet(item: $wtFile) { f in
                         ExplorerSendSheet(preset: f).environmentObject(conn)
                     }
+                    .sheet(item: $stationFile) { f in
+                        StationPad(file: f).environmentObject(conn)
+                    }
                 Color.clear.frame(width: 0, height: 0)
                     .sheet(isPresented: Binding(get: { conn.pngStatus?.ready ?? false },
                                                 set: { if !$0 { conn.pngStatus = nil } })) {
@@ -405,11 +409,9 @@ struct ContentView: View {
     private func weTransferAction(for done: RenderEvent) -> (() -> Void)? {
         guard !done.path.isEmpty else { return nil }
         return {
-            if done.wt_rule != nil {
-                conn.wtSend([done.path], rules: true, emails: [])
-            } else {
-                wtFile = SendFile(path: done.path, name: done.name)
-            }
+            // open the one-tap station pad (its first button is "by rules", then each station)
+            stationFile = SendFile(path: done.path, name: done.name)
+            if conn.wtInfo == nil { conn.wtInfoRequest() }
             withAnimation { conn.renderDone = nil }
         }
     }
